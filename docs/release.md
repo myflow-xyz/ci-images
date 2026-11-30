@@ -4,7 +4,7 @@ A release assigns one semantic numeric version to the verified seven-image suite
 
 ## Preconditions
 
-To prepare a release, manually start **Release / Build and Qualify CI Image Candidates [PR + Manual]** on the current `main` commit with `gh workflow run images.yml --ref main`. Pull requests targeting `main` run the repository contract checks. Building the seven images, testing both architectures, scanning the candidates and promoting their `sha-<full-commit>` tags happen on manual dispatch.
+To prepare a release, manually start **Release / Build and Qualify CI Image Candidates [Manual]** on the current `main` commit with `gh workflow run images.yml --ref main`. This dispatch runs the repository contract checks, builds and tests the seven images on both architectures, scans the candidates and promotes their `sha-<full-commit>` tags.
 
 Wait for the build to succeed before starting **Release**. Release first verifies that a successful manual `images.yml` run exists on `main` for the exact release commit. It then qualifies Linux amd64, Linux arm64 and macOS arm64 and checks that the commit is still the tip of `main`. If `main` advances, build the new commit before releasing it.
 

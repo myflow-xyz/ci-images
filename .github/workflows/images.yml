@@ -1,9 +1,6 @@
-name: Release / Build and Qualify CI Image Candidates [PR + Manual]
+name: Release / Build and Qualify CI Image Candidates [Manual]
 
 on:
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -11,7 +8,7 @@ permissions:
 
 concurrency:
   group: ci-images-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   BUILDX_VERSION: v0.39.1
@@ -94,7 +91,6 @@ jobs:
 
   smoke:
     name: ci/images/smoke (platform=${{ matrix.platform }})
-    if: github.event_name == 'workflow_dispatch'
     needs: contract
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
