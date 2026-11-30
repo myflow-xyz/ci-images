@@ -1,12 +1,6 @@
-name: Release / Build and Qualify CI Image Candidates [PR + Push + Manual]
+name: Release / Build and Qualify CI Image Candidates [Manual]
 
 on:
-  pull_request:
-    branches:
-      - main
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -14,7 +8,7 @@ permissions:
 
 concurrency:
   group: ci-images-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   BUILDX_VERSION: v0.39.1
@@ -24,14 +18,10 @@ jobs:
     name: ci/repository/contract
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      publish_changed: ${{ steps.changes.outputs.publish_changed }}
-      smoke_changed: ${{ steps.changes.outputs.smoke_changed }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Verify static contracts
@@ -99,64 +89,8 @@ jobs:
           )
           "$GOBIN/actionlint"
 
-      - name: Classify changes
-        id: changes
-        env:
-          BASE_SHA: >-
-            ${{ github.event_name == 'pull_request' &&
-                github.event.pull_request.base.sha ||
-                github.event.before }}
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_SHA: >-
-            ${{ github.event_name == 'pull_request' &&
-                github.event.pull_request.head.sha ||
-                github.sha }}
-          REF_TYPE: ${{ github.ref_type }}
-        run: |
-          publish_changed=false
-          smoke_changed=false
-
-          if [[ $EVENT_NAME == workflow_dispatch || $REF_TYPE == tag ||
-                $BASE_SHA =~ ^0+$ ]]; then
-            publish_changed=true
-            smoke_changed=true
-          else
-            if [[ $EVENT_NAME == pull_request ]]; then
-              diff_range="${BASE_SHA}...${HEAD_SHA}"
-            else
-              diff_range="${BASE_SHA}..${HEAD_SHA}"
-            fi
-
-            if ! git diff --quiet "$diff_range" -- \
-              .dockerignore \
-              .github/scripts \
-              .github/workflows/images.yml \
-              .github/workflows/publish-image.yml \
-              images \
-              scripts/ci-utils/bin \
-              scripts/ci-utils/install.sh \
-              scripts/ci-utils/lib \
-              manifests; then
-              publish_changed=true
-            fi
-
-            if [[ $publish_changed == true ]] ||
-              ! git diff --quiet "$diff_range" -- \
-                .github/scripts \
-                .github/workflows \
-                tests; then
-              smoke_changed=true
-            fi
-          fi
-
-          printf 'publish_changed=%s\n' "$publish_changed" >>"$GITHUB_OUTPUT"
-          printf 'smoke_changed=%s\n' "$smoke_changed" >>"$GITHUB_OUTPUT"
-
   smoke:
     name: ci/images/smoke (platform=${{ matrix.platform }})
-    if: >-
-      github.event_name != 'pull_request' &&
-      needs.contract.outputs.smoke_changed == 'true'
     needs: contract
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
@@ -219,15 +153,7 @@ jobs:
 
   publish-base:
     name: Publish base candidate
-    if: >-
-      always() &&
-      github.event_name != 'pull_request' &&
-      needs.contract.result == 'success' &&
-      needs.contract.outputs.publish_changed == 'true' &&
-      needs.smoke.result == 'success'
-    needs:
-      - contract
-      - smoke
+    needs: smoke
     permissions:
       contents: read
       packages: write
@@ -292,15 +218,7 @@ jobs:
 
   publish-postgres:
     name: Publish postgres candidate
-    if: >-
-      always() &&
-      github.event_name != 'pull_request' &&
-      needs.contract.result == 'success' &&
-      needs.contract.outputs.publish_changed == 'true' &&
-      needs.smoke.result == 'success'
-    needs:
-      - contract
-      - smoke
+    needs: smoke
     permissions:
       contents: read
       packages: write

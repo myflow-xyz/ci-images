@@ -14,6 +14,11 @@ helpers.fetch("jobs").each_value do |job|
   end
 end
 
+candidates = YAML.load_file(File.join(workflows, "images.yml"))
+events = candidates.fetch("on") { candidates.fetch(true) }
+events = events.keys if events.is_a?(Hash)
+abort "the image candidate workflow must run only on manual dispatch" unless Array(events) == ["workflow_dispatch"]
+
 # Publication depends on the native jobs at the dispatched commit. GitHub resolves
 # a local reusable workflow and the default checkout against the caller's SHA.
 jobs = YAML.load_file(File.join(workflows, "release.yml")).fetch("jobs")
@@ -22,6 +27,8 @@ gate = Array(release["needs"]).map { |id| jobs.fetch(id) }.find do |job|
   job["uses"] == "./.github/workflows/runner-helper.yml"
 end
 abort "publication requires native qualification" unless gate && !gate["if"] && !release["if"]
+abort "qualification requires a successful candidate build" unless Array(gate["needs"]).include?("verify-build") &&
+  !jobs.fetch("verify-build")["continue-on-error"]
 linux = helpers.fetch("jobs").fetch("native")
 platforms = linux.dig("strategy", "matrix", "include").map { |j| j.fetch("platform") }
 abort "both Linux architectures must qualify" unless platforms.sort == %w[linux/amd64 linux/arm64]

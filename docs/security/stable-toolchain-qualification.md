@@ -168,6 +168,6 @@ Use temporary or CI artifact storage when full reports are needed for review; ke
 
 ## Delivery and release limits
 
-Native AMD64 execution and multi-architecture SBOM/provenance/publication were not performed locally. They remain release gates. The repository currently runs automatic image CI only for `main` pushes and pull requests to `main`; the runbook's pull request to `develop` does not trigger that workflow.
+Native AMD64 execution and multi-architecture SBOM/provenance/publication were not performed locally. They remain release gates. At the time of this qualification, pushes and pull requests to `main` triggered the image workflow. For the current manual build procedure, see the [release guide](../release.md#preconditions).
 
 Accept the implementation and residual findings through review, then qualify the accepted `main` revision before a separate stable release. No stable tag, release, or deployment is changed by this maintenance. Passing the existing security gate does not mean that all security issues are resolved.

@@ -429,6 +429,9 @@ GITHUB_EVENT_NAME=workflow_dispatch \
 	GITHUB_RUN_ID=123 \
 	"$promote_images" "$published_images"
 assert_equal 7 \
+	"$(grep -c ":sha-${GITHUB_SHA}$" "$fake_log")" \
+	'manual publication revision tags for release'
+assert_equal 7 \
 	"$(grep -c ':run-123$' "$fake_log")" \
 	'mixed-attempt manual publication aliases'
 if grep -Eq ':(edge|latest|[0-9]+\.[0-9]+\.[0-9]+)$' "$fake_log"; then
