@@ -4,17 +4,15 @@ A release assigns one semantic numeric version to the verified seven-image suite
 
 ## Preconditions
 
-The release workflow accepts only the current `main` commit. The **Release / Build and Qualify CI Image Candidates [PR + Push + Manual]** workflow for that commit must have completed successfully and promoted all seven images to `sha-<full-commit>` tags for immutable source identity.
+To prepare a release, manually start **Release / Build and Qualify CI Image Candidates [PR + Manual]** on the current `main` commit with `gh workflow run images.yml --ref main`. Pull requests targeting `main` run the repository contract checks. Building the seven images, testing both architectures, scanning the candidates and promoting their `sha-<full-commit>` tags happen on manual dispatch.
 
-Release runs the existing native qualification on Linux amd64, Linux arm64 and macOS arm64 for the dispatched commit. All three must pass before promotion starts.
+Wait for the build to succeed before starting **Release**. Release first verifies that a successful manual `images.yml` run exists on `main` for the exact release commit. It then qualifies Linux amd64, Linux arm64 and macOS arm64 and checks that the commit is still the tip of `main`. If `main` advances, build the new commit before releasing it.
 
 The immutable revision tags are the release inputs. The mutable `latest` tag identifies the most recent published stable release and is not a release precondition. A verified `main` build does not move `latest`.
 
-If the automatic workflow skipped image publication because the commit did not change image inputs, dispatch the image-candidate workflow manually from `main`. Manual publication creates the required immutable revision tags without moving `latest`.
-
 ## Version selection
 
-Run the **Release** workflow on `main` and select one bump:
+Run **Release** on `main` and select a version bump. For a patch release, use `gh workflow run release.yml --ref main -f bump=patch`.
 
 | Selection | Previous Git tag | Next Git tag |
 | --- | --- | --- |
@@ -30,7 +28,7 @@ One version always covers `ci-base`, `ci-go`, `ci-node`, `ci-vite`, `ci-playwrig
 
 ## Release transaction
 
-1. Qualify the dispatched commit on all three native runners and verify it is still the current `main` commit.
+1. Verify the successful manual build for the dispatched `main` commit, qualify it on all three native runners, and verify it is still the current `main` commit.
 2. Calculate the next `vX.Y.Z` Git tag from stable Git tags.
 3. Resolve the seven immutable revision tags. Reject any existing `X.Y.Z` tag that identifies a different digest.
 4. Build both Linux probes with the verified ci-go digest. Package the Linux and macOS archives and verify their checksums.
