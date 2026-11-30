@@ -84,6 +84,7 @@ ARG BUILD_CREATED=unknown
 ARG BUILD_REVISION=unknown
 ARG DEBIAN_SNAPSHOT
 ARG DEBIAN_UPDATES_SNAPSHOT
+ARG DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT
 ARG GOSU_VERSION
 ARG MANIFEST_SHA=unknown
 ARG PGVECTOR_VERSION
@@ -103,8 +104,10 @@ COPY images/postgres/debian-packages.*.lock /var/tmp/ci-postgres/
 
 RUN test -n "${DEBIAN_SNAPSHOT}" \
     && test -n "${DEBIAN_UPDATES_SNAPSHOT}" \
+    && test -n "${DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT}" \
     && sed -i \
-      "s/@DEBIAN_UPDATES_SNAPSHOT@/${DEBIAN_UPDATES_SNAPSHOT}/g" \
+      -e "s/@DEBIAN_UPDATES_SNAPSHOT@/${DEBIAN_UPDATES_SNAPSHOT}/g" \
+      -e "s/@DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT@/${DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT}/g" \
       /etc/apt/sources.list.d/ci-updates.sources \
     && sed -ri \
       "s|URIs: http://deb.debian.org/debian$|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}/|" \

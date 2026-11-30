@@ -655,6 +655,7 @@ ARG CI_UID=1001
 ARG COMPOSE_VERSION
 ARG DEBIAN_SNAPSHOT
 ARG DEBIAN_UPDATES_SNAPSHOT
+ARG DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT
 ARG DOCKER_VERSION
 ARG GH_VERSION
 ARG GIT_LFS_VERSION
@@ -689,8 +690,10 @@ RUN --mount=from=base-python-runtime,source=/out/python-runtime-packages,target=
     --mount=from=base-go-tools-builder,source=/var/tmp/libexpat1.deb,target=/var/tmp/libexpat1.deb,ro \
     test -n "${DEBIAN_SNAPSHOT}" \
     && test -n "${DEBIAN_UPDATES_SNAPSHOT}" \
+    && test -n "${DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT}" \
     && sed -i \
-      "s/@DEBIAN_UPDATES_SNAPSHOT@/${DEBIAN_UPDATES_SNAPSHOT}/g" \
+      -e "s/@DEBIAN_UPDATES_SNAPSHOT@/${DEBIAN_UPDATES_SNAPSHOT}/g" \
+      -e "s/@DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT@/${DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT}/g" \
       /etc/apt/sources.list.d/ci-updates.sources \
     && sed -ri \
       "s|URIs: http://deb.debian.org/debian$|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}/|" \

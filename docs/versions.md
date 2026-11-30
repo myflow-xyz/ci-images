@@ -9,10 +9,10 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `Bash` | `5.3.20` |
 | `Git` | `2.56.1` |
 | `Git LFS` | `3.8.1` |
-| `GitHub CLI` | `2.105.0` |
+| `GitHub CLI` | `2.106.0` |
 | `CPython` | `3.15.2` |
 | `Docker CLI` | `29.10.1` |
-| `Docker Compose` | `5.8.0` |
+| `Docker Compose` | `5.8.1` |
 | `Docker Buildx` | `0.39.1` |
 | `actionlint` | `1.7.12` |
 | `gitleaks` | `8.30.1` |
@@ -27,7 +27,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 
 ### Direct Debian packages
 
-These packages are installed at exact revisions from the pinned Debian snapshots. Selected updates use the shared Sid snapshot with APT priority 1. Expat uses a checksum-pinned binary package from a newer signed Sid snapshot. Transitive packages remain snapshot-controlled and are covered by the image vulnerability scan. The Debian `git` package supplies system integration files. The Debian `bash` package remains installed for package management, with its binary diverted. The image exposes the Git and Bash executables listed above.
+These packages are installed at exact revisions from the pinned Debian snapshots. Selected updates use pinned Sid snapshots with APT priority 1. Expat uses a checksum-pinned binary package from the additional Sid snapshot. Transitive packages remain snapshot-controlled and are covered by the image vulnerability scan. The Debian `git` package supplies system integration files. The Debian `bash` package remains installed for package management, with its binary diverted. The image exposes the Git and Bash executables listed above.
 
 | Package | Version |
 | --- | --- |
@@ -45,14 +45,14 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `gzip` | `1.13-1+deb13u1` |
 | `libacl1` | `2.4.0-1` |
 | `libblkid1` | `2.42.4-1` |
-| `libc-bin` | `2.43-7` |
-| `libc-gconv-modules-extra` | `2.43-7` |
-| `libc-l10n` | `2.43-7` |
-| `libc6` | `2.43-7` |
+| `libc-bin` | `2.43-8` |
+| `libc-gconv-modules-extra` | `2.43-8` |
+| `libc-l10n` | `2.43-8` |
+| `libc6` | `2.43-8` |
 | `libcurl3t64-gnutls` | `8.23.0-2` |
 | `libcurl4-gnutls` | `8.23.0-2` |
 | `libcurl4t64` | `8.23.0-2` |
-| `libexpat1` | `2.11.0-1` |
+| `libexpat1` | `2.11.0-2` |
 | `liblastlog2-2` | `2.42.4-1` |
 | `libmount1` | `2.42.4-1` |
 | `libncursesw6` | `6.6+20260608-2` |
@@ -70,7 +70,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libx11-6` | `2:1.8.14-1` |
 | `libx11-data` | `2:1.8.14-1` |
 | `libxrender1` | `1:0.9.13-1` |
-| `locales` | `2.43-7` |
+| `locales` | `2.43-8` |
 | `login` | `1:4.16.0-2+really2.42.4-1` |
 | `make` | `4.4.1-2` |
 | `media-types` | `13.0.0` |
@@ -102,7 +102,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `iproute2` | `6.15.0-1` |
 | `iputils-ping` | `3:20240905-3` |
-| `libpcap0.8t64` | `1.11.0-1` |
+| `libpcap0.8t64` | `1.11.1-1` |
 | `nftables` | `1.1.3-1` |
 | `tcpdump` | `4.99.5-2` |
 | `wireguard-tools` | `1.0.20210914-3` |
@@ -112,6 +112,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | Component | Version |
 | --- | --- |
 | `Go` | `1.27.4` |
+| `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
 | `linux-libc-dev` | `7.3.6-1` |
 | `Hurl` | `8.1.0` |
 | `sqlc` | `1.31.1` |
@@ -126,9 +127,9 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `Node.js` | `26.13.1` |
 | `npm` | `12.2.3` |
-| `pnpm` | `12.23.0` |
+| `pnpm` | `12.25.1` |
 | `markdownlint-cli2` | `0.24.2` |
-| `@redocly/cli` | `2.83.0` |
+| `@redocly/cli` | `2.84.0` |
 
 ## `ci-vite`
 
@@ -141,7 +142,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
 | `oxlint` | `1.95.0` |
-| `oxlint-tsgolint` | `7.0.2008` |
+| `oxlint-tsgolint` | `7.0.2009` |
 | `oxfmt` | `0.80.0` |
 
 ## `ci-playwright`
@@ -155,16 +156,17 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `libcups2t64` | `2.4.20-3` |
 | `libx11-xcb1` | `2:1.8.14-1` |
 | `libxi6` | `2:1.8.4-1` |
+| `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
 | `xserver-common` | `2:21.1.26-1` |
 | `xvfb` | `2:21.1.26-1` |
 
 ## `ci-postgres`
 
-The pinned pgvector image supplies PostgreSQL `18.7`.
+The pinned pgvector image supplies PostgreSQL `19.0`.
 
 | Component | Version |
 | --- | --- |
-| `PostgreSQL` | `18` |
+| `PostgreSQL` | `19` |
 | `pgvector` | `0.8.7` |
 | `gosu` | `1.20` |
 
@@ -180,10 +182,10 @@ The pinned pgvector image supplies PostgreSQL `18.7`.
 | `gpgsm` | `2.4.9-8` |
 | `libacl1` | `2.4.0-1` |
 | `libblkid1` | `2.42.4-1` |
-| `libc-bin` | `2.43-7` |
-| `libc-gconv-modules-extra` | `2.43-7` |
-| `libc-l10n` | `2.43-7` |
-| `libc6` | `2.43-7` |
+| `libc-bin` | `2.43-8` |
+| `libc-gconv-modules-extra` | `2.43-8` |
+| `libc-l10n` | `2.43-8` |
+| `libc6` | `2.43-8` |
 | `libgcrypt20` | `1.12.4-2` |
 | `libgpg-error0` | `1.61-5` |
 | `liblastlog2-2` | `2.42.4-1` |
@@ -197,7 +199,8 @@ The pinned pgvector image supplies PostgreSQL `18.7`.
 | `libtinfo6` | `6.6+20260608-2` |
 | `libudev1` | `262.2-1` |
 | `libuuid1` | `2.42.4-1` |
-| `locales` | `2.43-7` |
+| `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
+| `locales` | `2.43-8` |
 | `login` | `1:4.16.0-2+really2.42.4-1` |
 | `mount` | `2.42.4-1` |
 | `ncurses-base` | `6.6+20260608-2` |

@@ -34,6 +34,7 @@ expected_path=/usr/local/go/bin:/opt/ci-tools/bin:/usr/local/sbin:/usr/local/bin
 [[ $GOTOOLCHAIN == local ]]
 [[ $PATH == "$expected_path" ]]
 command -v gcc >/dev/null
+[[ $(dpkg-query -W -f='${Version}' libxml2) == "${EXPECTED_LIBXML2_VERSION:?EXPECTED_LIBXML2_VERSION is not set}" ]]
 
 touch \
 	/var/cache/go/build/.write-probe \
