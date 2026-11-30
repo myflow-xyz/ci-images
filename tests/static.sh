@@ -126,6 +126,7 @@ done < <(
       ["Trivy", .tools.base.trivy.version],
       ["yq", .tools.base.yq.version],
       ["Go", .tools.go.runtime],
+      ["libxml2", .tools.go.libxml2.version],
       ["linux-libc-dev", .tools.go.linux_libc_dev.version],
       ["Hurl", .tools.go.hurl.version],
       ["sqlc", .tools.go.sqlc.version],
@@ -193,6 +194,7 @@ jq --exit-status '
   .ci_user.gid == 2001 and
   (.debian_snapshot | test("^[0-9]{8}T[0-9]{6}Z$")) and
   (.debian_updates_snapshot | test("^[0-9]{8}T[0-9]{6}Z$")) and
+  (.debian_additional_updates_snapshot | test("^[0-9]{8}T[0-9]{6}Z$")) and
   (.tools.go.linux_libc_dev as $headers |
     ($headers.asset.url | test("^https://snapshot[.]debian[.]org/archive/debian/[0-9]{8}T[0-9]{6}Z/pool/main/l/linux/")) and
     ($headers.asset.url | endswith("/linux-libc-dev_" + $headers.version + "_all.deb"))) and

@@ -11,7 +11,7 @@ The compatibility bundle includes:
 - Vitest 5.1.2;
 - `@vitest/coverage-v8` 5.1.2;
 - Oxlint 1.95.0;
-- `oxlint-tsgolint` 7.0.2008;
+- `oxlint-tsgolint` 7.0.2009;
 - Oxfmt 0.80.0.
 
 The bundle and its transitive dependencies are installed from a committed npm lockfile into an immutable versioned directory. The platform-specific `tsc` and `tsgolint` executables are rebuilt from the exact upstream commits recorded in the manifest with the same Go release as `ci-go`, then replace the matching prebuilt executables from the npm packages. Reviewed dependency overrides for those builds are also recorded in the manifest and verified by smoke tests. The Go compiler and source trees are not retained in the runtime image.

@@ -11,6 +11,7 @@
   },
   "debian_snapshot": "20261125T170000Z",
   "debian_updates_snapshot": "20261113T210000Z",
+  "debian_additional_updates_snapshot": "20261130T060000Z",
   "upstream_images": {
     "dockerfile_frontend": {
       "reference": "docker.io/docker/dockerfile:1.29.0",
@@ -88,25 +89,25 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/base/debian-packages.amd64.lock",
-            "lockfile_sha256": "09c3203cd51a55a482240252e5511edab28ec310497fb3502f5f6c092fe68aef"
+            "lockfile_sha256": "6fcf8274fe5504b3b7c6a8b4c6facb8af811e0f4f67a7f7afb46e55113e8d826"
           },
           "arm64": {
             "lockfile": "images/base/debian-packages.arm64.lock",
-            "lockfile_sha256": "6cd74e66dd1486f1dea858cea49f2d5a7a651b7fca304a383770c766fa755d91"
+            "lockfile_sha256": "51c171d9c42fe35b89aa3bc6e322eb684ea97ad0d9399d2a6fb7ed0cc0806f04"
           }
         }
       },
       "gh": {
-        "version": "2.105.0",
+        "version": "2.106.0",
         "source": "https://github.com/cli/cli",
         "assets": {
           "amd64": {
-            "url": "https://github.com/cli/cli/releases/download/v2.105.0/gh_2.105.0_linux_amd64.tar.gz",
-            "sha256": "79e7ab5db738c48777b696e374f8b428f0647debfb424f44d2f426370407fe2f"
+            "url": "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_amd64.tar.gz",
+            "sha256": "a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033"
           },
           "arm64": {
-            "url": "https://github.com/cli/cli/releases/download/v2.105.0/gh_2.105.0_linux_arm64.tar.gz",
-            "sha256": "b1278c75107423d818f1937fd92cafc9e5e9b606631568f68d7fb816f5885a02"
+            "url": "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_arm64.tar.gz",
+            "sha256": "5e8a0c51e1a8345f36bd0b8bb88604b6a5388df16f3ab3e3b9b6d794fa223a67"
           }
         },
         "embedded_dependencies": {
@@ -139,7 +140,7 @@
         "dependency_overrides": {
           "github.com/klauspost/compress": "v1.20.5",
           "github.com/nwaples/rardecode/v2": "v2.4.6",
-          "github.com/ulikunitz/xz": "v0.5.17",
+          "github.com/ulikunitz/xz": "v0.5.18",
           "golang.org/x/crypto": "v0.59.0",
           "github.com/andybalholm/brotli": "v1.3.0"
         }
@@ -256,7 +257,7 @@
         }
       },
       "compose": {
-        "version": "5.8.0",
+        "version": "5.8.1",
         "source": "https://github.com/docker/compose",
         "module": "github.com/docker/compose/v5",
         "dependency_overrides": {
@@ -276,15 +277,15 @@
         }
       },
       "libexpat": {
-        "version": "2.11.0-1",
+        "version": "2.11.0-2",
         "assets": {
           "amd64": {
-            "url": "https://snapshot.debian.org/archive/debian/20261125T170000Z/pool/main/e/expat/libexpat1_2.11.0-1_amd64.deb",
-            "sha256": "2a8e9ee7746f8563cd38b7acb324c4ad61c2c877e7ba5f9a5001f44998876526"
+            "url": "https://snapshot.debian.org/archive/debian/20261130T060000Z/pool/main/e/expat/libexpat1_2.11.0-2_amd64.deb",
+            "sha256": "38a953472710e64f578ae2ed11ad62dba82544ac702e758113f858ec4028fe74"
           },
           "arm64": {
-            "url": "https://snapshot.debian.org/archive/debian/20261125T170000Z/pool/main/e/expat/libexpat1_2.11.0-1_arm64.deb",
-            "sha256": "ddf1e2d2d0a2379d5696f1441aa9f2e3a6e126ba18411d926ebfe9dcfd11032b"
+            "url": "https://snapshot.debian.org/archive/debian/20261130T060000Z/pool/main/e/expat/libexpat1_2.11.0-2_arm64.deb",
+            "sha256": "9b589e7def4d4d2ff44cf07cba1c0fd26b993945328b3e018e9a268313f79440"
           }
         }
       }
@@ -311,7 +312,7 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "299d59b8dae862d797f83b5f2bba53927f6f8ff0630674610a43e4ba5f58dd1b"
+        "lockfile_sha256": "82184cb4b60d52ea8a9de10909d9a8dcd248472c8c1ce83b7507a74939e91df1"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
@@ -359,6 +360,9 @@
           "url": "https://snapshot.debian.org/archive/debian/20261125T170000Z/pool/main/l/linux/linux-libc-dev_7.3.6-1_all.deb",
           "sha256": "5385b22cdd5c7796d1b9b40c3d49e47a30600b799f6c336497bd33d04ebaf97d"
         }
+      },
+      "libxml2": {
+        "version": "2.12.7+dfsg+really2.9.14-2.4"
       }
     },
     "node": {
@@ -370,19 +374,19 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "f2049209a51ff8958b096d6c3fa0da7a3097a45bd13074713c1fc4757216cd83",
+        "lockfile_sha256": "e4a50bae6a7beba85575d7666795ba9ef7b4e7c9a8a047552265c35bbebace4a",
         "dependency_replacements": {
-          "brace-expansion": "5.1.0",
+          "brace-expansion": "5.1.2",
           "http-cache-semantics": "4.3.0",
-          "ip-address": "10.7.6",
+          "ip-address": "10.7.7",
           "postcss-selector-parser": "7.2.1",
-          "tar": "7.5.23",
+          "tar": "7.5.24",
           "undici": "6.29.1",
-          "glob": "14.0.6",
+          "glob": "14.0.7",
           "minimatch": "11.0.9",
-          "path-scurry": "3.0.0",
+          "path-scurry": "3.0.3",
           "@isaacs/nonrecursive-glob-match": "1.1.0",
-          "lru-cache": "11.5.3"
+          "lru-cache": "11.5.4"
         }
       },
       "markdownlint_cli2": {
@@ -404,25 +408,25 @@
           }
         }
       },
-      "bundle_version": "24",
+      "bundle_version": "25",
       "lockfile": "images/node/npm/package-lock.json",
-      "lockfile_sha256": "8288c962616c860cca2bd21a66bccc331fde16ff43b0460ead55e265d67af594",
+      "lockfile_sha256": "351c923d86fe5b84adaf3d541e0577f59ff2a8c6d8ee5bd787ec5b001369491a",
       "pnpm": {
-        "version": "12.23.0",
+        "version": "12.25.1",
         "store_version": "11",
         "source": "https://github.com/pnpm/pnpm",
         "assets": {
           "amd64": {
-            "url": "https://github.com/pnpm/pnpm/releases/download/v12.23.0/pnpm-linux-x64.tar.gz",
-            "sha256": "b515e29f2ac1adc0fbe63173414a6682827baff24f17e7ad3476821bdef236ac"
+            "url": "https://github.com/pnpm/pnpm/releases/download/v12.25.1/pnpm-linux-x64.tar.gz",
+            "sha256": "390495e98adbed7ff00d8c2828d68ee39ad0b5bd95490e1e1be745e5fdbb7723"
           },
           "arm64": {
-            "url": "https://github.com/pnpm/pnpm/releases/download/v12.23.0/pnpm-linux-arm64.tar.gz",
-            "sha256": "dd03f7616625ff8f13d952f641f0864a2300d73d0a751a682737615bd9f9a7a2"
+            "url": "https://github.com/pnpm/pnpm/releases/download/v12.25.1/pnpm-linux-arm64.tar.gz",
+            "sha256": "808a65b1794fd9da3f573e250694fd643c5c756c3c4dd54df36dafb165c710a3"
           }
         }
       },
-      "redocly": "2.83.0",
+      "redocly": "2.84.0",
       "source": "https://nodejs.org/dist/",
       "assets": {
         "amd64": {
@@ -436,9 +440,9 @@
       }
     },
     "vite": {
-      "bundle_version": "30",
+      "bundle_version": "31",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "17c177578a4b0b194cb0aab17329f4c8bbe1879924b56920c796993e01c22c4e",
+      "lockfile_sha256": "8dd64a185fa07364bb87a2df012515ad74644667401ddc06271dee7f70115c87",
       "typescript": "7.0.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/typescript-go",
@@ -455,10 +459,10 @@
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
       "oxlint": "1.95.0",
-      "oxlint_tsgolint": "7.0.2008",
+      "oxlint_tsgolint": "7.0.2009",
       "oxlint_tsgolint_source": {
         "repository": "https://github.com/oxc-project/tsgolint",
-        "commit": "eac99bdcc87d40667bcb68bcd746c99e8943731a",
+        "commit": "dd617d51d187882176a4e8cc7b9efdcd2a0d9e5e",
         "dependency_overrides": {
           "golang.org/x/text": "v0.44.0"
         }
@@ -473,11 +477,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/playwright/debian-packages.amd64.lock",
-            "lockfile_sha256": "33ce3c5f5d208dd623b7afb00a50c1466700a8fd5cf5ada8a6a086a8ad695c47"
+            "lockfile_sha256": "fe19da723c3282c381934a0a5baa99bc82fffc64e366aa57b8f4c7c1e933a262"
           },
           "arm64": {
             "lockfile": "images/playwright/debian-packages.arm64.lock",
-            "lockfile_sha256": "33ce3c5f5d208dd623b7afb00a50c1466700a8fd5cf5ada8a6a086a8ad695c47"
+            "lockfile_sha256": "fe19da723c3282c381934a0a5baa99bc82fffc64e366aa57b8f4c7c1e933a262"
           }
         }
       }
@@ -498,11 +502,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/postgres/debian-packages.amd64.lock",
-            "lockfile_sha256": "d3c9f25b549a5c79cb6d3cccd67bb9f8608bdbb5da34120deb23dff72abde7e0"
+            "lockfile_sha256": "c13806c8d55e30121faa6d75a1ccc63a2179ac08b32e821c4d0b50be6bb17a86"
           },
           "arm64": {
             "lockfile": "images/postgres/debian-packages.arm64.lock",
-            "lockfile_sha256": "d3c9f25b549a5c79cb6d3cccd67bb9f8608bdbb5da34120deb23dff72abde7e0"
+            "lockfile_sha256": "c13806c8d55e30121faa6d75a1ccc63a2179ac08b32e821c4d0b50be6bb17a86"
           }
         }
       }
@@ -512,11 +516,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/net/debian-packages.amd64.lock",
-            "lockfile_sha256": "970f2f88b702be020eb406c2f535342307fe972dbe31c847dc1b5e1cb54fe78d"
+            "lockfile_sha256": "8a4c1b90da29036f0dd28f9c73aa2e88c895ce77fff3a8472fe8d1c50bab6325"
           },
           "arm64": {
             "lockfile": "images/net/debian-packages.arm64.lock",
-            "lockfile_sha256": "970f2f88b702be020eb406c2f535342307fe972dbe31c847dc1b5e1cb54fe78d"
+            "lockfile_sha256": "8a4c1b90da29036f0dd28f9c73aa2e88c895ce77fff3a8472fe8d1c50bab6325"
           }
         }
       }
@@ -545,15 +549,15 @@
       }
     },
     "rust": {
-      "version": "1.100.0",
+      "version": "1.100.1",
       "assets": {
         "amd64": {
-          "url": "https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-x86_64-unknown-linux-gnu.tar.xz",
-          "sha256": "98ee6bec240e1cfe944f17e7092412dc5ef6e008484bb668c6936d35a7d15acd"
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea"
         },
         "arm64": {
-          "url": "https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
-          "sha256": "a21f6a21818df07c1e2e7addb570af5444b3fa9dd61e3a207f4fb1c5a5e665c9"
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153"
         }
       }
     },

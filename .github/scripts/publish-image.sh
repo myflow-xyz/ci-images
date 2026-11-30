@@ -213,6 +213,8 @@ base)
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg \
 		"DEBIAN_UPDATES_SNAPSHOT=$(json '.debian_updates_snapshot')" \
+		--build-arg \
+		"DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT=$(json '.debian_additional_updates_snapshot')" \
 		--build-arg "EXPAT_ASSET_URL_AMD64=$(json '.tools.base.libexpat.assets.amd64.url')" \
 		--build-arg "EXPAT_ASSET_URL_ARM64=$(json '.tools.base.libexpat.assets.arm64.url')" \
 		--build-arg "EXPAT_SHA256_AMD64=$(json '.tools.base.libexpat.assets.amd64.sha256')" \
@@ -366,6 +368,7 @@ go)
 		--build-arg "LINUX_LIBC_DEV_ASSET_URL=$(json '.tools.go.linux_libc_dev.asset.url')" \
 		--build-arg "LINUX_LIBC_DEV_SHA256=$(json '.tools.go.linux_libc_dev.asset.sha256')" \
 		--build-arg "LINUX_LIBC_DEV_VERSION=$(json '.tools.go.linux_libc_dev.version')" \
+		--build-arg "LIBXML2_VERSION=$(json '.tools.go.libxml2.version')" \
 		--build-arg "BUILDER_IMAGE=$(json '.upstream_images.debian | "\(.reference)@\(.digest)"')" \
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg "HURL_SOURCE_URL=$(json '.tools.go.hurl.source_archive.url')" \
@@ -510,6 +513,8 @@ postgres)
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg \
 		"DEBIAN_UPDATES_SNAPSHOT=$(json '.debian_updates_snapshot')" \
+		--build-arg \
+		"DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT=$(json '.debian_additional_updates_snapshot')" \
 		--build-arg "GO_VERSION=$(json '.tools.go.runtime')" \
 		--build-arg \
 		"GO_SHA256_AMD64=$(json '.tools.go.assets.amd64.sha256')" \
