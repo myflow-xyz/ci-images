@@ -22,7 +22,7 @@ env:
 jobs:
   contract:
     name: ci/repository/contract
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       publish_changed: ${{ steps.changes.outputs.publish_changed }}
@@ -165,7 +165,7 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-latest
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
     steps:
@@ -318,7 +318,7 @@ jobs:
       - publish-playwright
       - publish-postgres
       - publish-net
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
@@ -368,7 +368,7 @@ jobs:
     name: release/compatibility/hosted-job-container
     if: needs.publish.result == 'success'
     needs: publish
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -415,7 +415,7 @@ jobs:
     needs:
       - hosted-container
       - publish
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
@@ -458,7 +458,7 @@ jobs:
     needs:
       - publish
       - scan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
