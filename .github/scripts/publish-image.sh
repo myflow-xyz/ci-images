@@ -2,18 +2,17 @@
 
 set -euo pipefail
 
-if [[ $# -ne 3 && $# -ne 4 ]]; then
-	printf 'usage: %s <image> <output-json> <parent-reference> [go-builder-reference]\n' "$0" >&2
+if [[ $# -ne 3 ]]; then
+	printf 'usage: %s <image> <output-json> <parent-reference>\n' "$0" >&2
 	exit 64
 fi
 
 name=$1
 output_file=$2
 parent_reference=$3
-go_reference=${4:-}
 
 case "$name" in
-base | go | node | playwright | postgres | vite | utils | net) ;;
+base | go | node | playwright | postgres | vite | net) ;;
 *)
 	printf 'unsupported image: %s\n' "$name" >&2
 	exit 64
@@ -45,7 +44,7 @@ sha256_file() {
 
 expected_parent=
 case "$name" in
-go | node | utils | net) expected_parent=base ;;
+go | node | net) expected_parent=base ;;
 vite) expected_parent=node ;;
 playwright) expected_parent=vite ;;
 esac
@@ -63,19 +62,6 @@ if [[ -n $expected_parent ]]; then
 	fi
 elif [[ -n $parent_reference ]]; then
 	printf 'image %s does not accept a parent reference\n' "$name" >&2
-	exit 1
-fi
-
-if [[ $name == utils ]]; then
-	expected_go_image=$(json '.images.go.name')
-	go_digest=${go_reference##*@}
-	if [[ ! $go_digest =~ ^sha256:[0-9a-f]{64}$ ||
-		$go_reference != "${expected_go_image}@${go_digest}" ]]; then
-		printf 'utils requires a verified digest-pinned ci-go build image\n' >&2
-		exit 1
-	fi
-elif [[ -n $go_reference ]]; then
-	printf 'image %s does not accept a Go build image\n' "$name" >&2
 	exit 1
 fi
 
@@ -198,12 +184,6 @@ publish_image() {
 }
 
 case "$name" in
-utils)
-	publish_image \
-		--build-arg "BASE_IMAGE=${parent_reference}" \
-		--build-arg "GO_IMAGE=${go_reference}" \
-		--build-arg "GO_VERSION=$(json '.tools.go.runtime')"
-	;;
 base)
 	debian_image=$(image_reference debian)
 	publish_image \
@@ -213,6 +193,8 @@ base)
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg \
 		"DEBIAN_UPDATES_SNAPSHOT=$(json '.debian_updates_snapshot')" \
+		--build-arg \
+		"DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT=$(json '.debian_additional_updates_snapshot')" \
 		--build-arg "EXPAT_ASSET_URL_AMD64=$(json '.tools.base.libexpat.assets.amd64.url')" \
 		--build-arg "EXPAT_ASSET_URL_ARM64=$(json '.tools.base.libexpat.assets.arm64.url')" \
 		--build-arg "EXPAT_SHA256_AMD64=$(json '.tools.base.libexpat.assets.amd64.sha256')" \
@@ -366,6 +348,7 @@ go)
 		--build-arg "LINUX_LIBC_DEV_ASSET_URL=$(json '.tools.go.linux_libc_dev.asset.url')" \
 		--build-arg "LINUX_LIBC_DEV_SHA256=$(json '.tools.go.linux_libc_dev.asset.sha256')" \
 		--build-arg "LINUX_LIBC_DEV_VERSION=$(json '.tools.go.linux_libc_dev.version')" \
+		--build-arg "LIBXML2_VERSION=$(json '.tools.go.libxml2.version')" \
 		--build-arg "BUILDER_IMAGE=$(json '.upstream_images.debian | "\(.reference)@\(.digest)"')" \
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg "HURL_SOURCE_URL=$(json '.tools.go.hurl.source_archive.url')" \
@@ -510,6 +493,8 @@ postgres)
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg \
 		"DEBIAN_UPDATES_SNAPSHOT=$(json '.debian_updates_snapshot')" \
+		--build-arg \
+		"DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT=$(json '.debian_additional_updates_snapshot')" \
 		--build-arg "GO_VERSION=$(json '.tools.go.runtime')" \
 		--build-arg \
 		"GO_SHA256_AMD64=$(json '.tools.go.assets.amd64.sha256')" \

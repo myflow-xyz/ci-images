@@ -1,5 +1,6 @@
 Types: deb
 URIs: http://snapshot.debian.org/archive/debian/@DEBIAN_UPDATES_SNAPSHOT@/
+ http://snapshot.debian.org/archive/debian/@DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT@/
 Suites: sid
 Components: main
 Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp

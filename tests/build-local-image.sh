@@ -7,10 +7,10 @@ manifest="${repository_root}/manifests/versions.json"
 target=${1:-all}
 
 case "$target" in
-all | base | go | node | vite | playwright | postgres | utils | net) ;;
+all | base | go | node | vite | playwright | postgres | net) ;;
 *)
 	printf \
-		'usage: %s [all|base|go|node|vite|playwright|postgres|utils|net]\n' \
+		'usage: %s [all|base|go|node|vite|playwright|postgres|net]\n' \
 		"$0" \
 		>&2
 	exit 64
@@ -72,6 +72,8 @@ build_base() {
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg \
 		"DEBIAN_UPDATES_SNAPSHOT=$(json '.debian_updates_snapshot')" \
+		--build-arg \
+		"DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT=$(json '.debian_additional_updates_snapshot')" \
 		--build-arg \
 		"EXPAT_ASSET_URL_AMD64=$(json '.tools.base.libexpat.assets.amd64.url')" \
 		--build-arg \
@@ -227,16 +229,6 @@ build_net() {
 		"$repository_root"
 }
 
-build_utils() {
-	build_image "${repository_root}/images/utils/Dockerfile" \
-		--load --tag ci-utils:test \
-		"${common_labels[@]}" \
-		--build-arg BASE_IMAGE=ci-base:test \
-		--build-arg GO_IMAGE=ci-go:test \
-		--build-arg "GO_VERSION=$(json '.tools.go.runtime')" \
-		"$repository_root"
-}
-
 build_go() {
 	build_image "${repository_root}/images/go/Dockerfile" \
 		--load \
@@ -252,6 +244,7 @@ build_go() {
 		--build-arg "LINUX_LIBC_DEV_ASSET_URL=$(json '.tools.go.linux_libc_dev.asset.url')" \
 		--build-arg "LINUX_LIBC_DEV_SHA256=$(json '.tools.go.linux_libc_dev.asset.sha256')" \
 		--build-arg "LINUX_LIBC_DEV_VERSION=$(json '.tools.go.linux_libc_dev.version')" \
+		--build-arg "LIBXML2_VERSION=$(json '.tools.go.libxml2.version')" \
 		--build-arg "BUILDER_IMAGE=$(json '.upstream_images.debian | "\(.reference)@\(.digest)"')" \
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg "HURL_SOURCE_URL=$(json '.tools.go.hurl.source_archive.url')" \
@@ -412,6 +405,8 @@ build_postgres() {
 		--build-arg "DEBIAN_SNAPSHOT=$(json '.debian_snapshot')" \
 		--build-arg \
 		"DEBIAN_UPDATES_SNAPSHOT=$(json '.debian_updates_snapshot')" \
+		--build-arg \
+		"DEBIAN_ADDITIONAL_UPDATES_SNAPSHOT=$(json '.debian_additional_updates_snapshot')" \
 		--build-arg "GO_VERSION=$(json '.tools.go.runtime')" \
 		--build-arg \
 		"GO_SHA256_AMD64=$(json '.tools.go.assets.amd64.sha256')" \
@@ -433,7 +428,7 @@ build_postgres() {
 }
 
 if [[ $target == all || $target == base || $target == go ||
-	$target == node || $target == vite || $target == playwright || $target == utils || $target == net ]]; then
+	$target == node || $target == vite || $target == playwright || $target == net ]]; then
 	build_base
 fi
 
@@ -441,12 +436,8 @@ if [[ $target == all || $target == net ]]; then
 	build_net
 fi
 
-if [[ $target == all || $target == go || $target == utils ]]; then
+if [[ $target == all || $target == go ]]; then
 	build_go
-fi
-
-if [[ $target == all || $target == utils ]]; then
-	build_utils
 fi
 
 if [[ $target == all || $target == node ||

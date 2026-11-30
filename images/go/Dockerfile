@@ -154,6 +154,7 @@ ARG GO_SHA256_AMD64
 ARG GO_SHA256_ARM64
 ARG GO_VERSION
 ARG HURL_VERSION
+ARG LIBXML2_VERSION
 ARG LINUX_LIBC_DEV_ASSET_URL
 ARG LINUX_LIBC_DEV_SHA256
 ARG LINUX_LIBC_DEV_VERSION
@@ -179,7 +180,7 @@ RUN set -eu; \
       g++ \
       "libc6-dev=${libc_version}" \
       "libc-dev-bin=${libc_version}" \
-      libxml2 \
+      "libxml2=${LIBXML2_VERSION}" \
       pkg-config \
       /var/tmp/linux-libc-dev.deb; \
     test "$(dpkg-query -W -f='${Version}' linux-libc-dev)" = "${LINUX_LIBC_DEV_VERSION}"; \
