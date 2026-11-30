@@ -1,12 +1,12 @@
 # `ci-postgres`
 
-`ghcr.io/myflow-xyz/ci-postgres` is a GitHub Actions service image. It is built from a digest-pinned `pgvector/pgvector:0.8.7-pg18-trixie` image and does not inherit from a job image.
+`ghcr.io/myflow-xyz/ci-postgres` is a GitHub Actions service image. It is built from a digest-pinned `pgvector/pgvector:0.8.7-pg19-trixie` image and does not inherit from a job image.
 
 ## Included service contract
 
 The image provides:
 
-- PostgreSQL 18 server and client utilities;
+- PostgreSQL 19 server and client utilities;
 - `pg_isready`, `psql`, `pg_dump`, and `pg_restore`;
 - pgvector 0.8.7 and the `vector` extension files;
 - PostgreSQL contrib support required by `pgcrypto`;
@@ -23,9 +23,9 @@ The effective runtime environment is:
 ```text
 LANG=en_US.utf8
 LC_ALL=en_US.utf8
-PATH=/opt/ci-tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/18/bin
-PGDATA=/var/lib/postgresql/18/docker
-PG_MAJOR=18
+PATH=/opt/ci-tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/19/bin
+PGDATA=/var/lib/postgresql/19/docker
+PG_MAJOR=19
 PGVECTOR_VERSION=0.8.7
 ```
 
@@ -41,6 +41,8 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 ```
 
 Database containers and data directories are job-scoped. Do not restore or share PostgreSQL data directories as dependency caches.
+
+Use PostgreSQL 19 backup clients with this service. Migrate any retained PostgreSQL 18 data before switching the service image. [PostgreSQL 19 migration notes](https://www.postgresql.org/docs/19/release-19.html#RELEASE-19-MIGRATION)
 
 ## Usage
 

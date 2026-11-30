@@ -14,7 +14,7 @@ debian:trixie-slim@<digest>
         └── ci-vite
             └── ci-playwright
 
-pgvector/pgvector:0.8.7-pg18-trixie@<digest>
+pgvector/pgvector:0.8.7-pg19-trixie@<digest>
 └── ci-postgres
 ```
 
@@ -27,7 +27,7 @@ pgvector/pgvector:0.8.7-pg18-trixie@<digest>
 - `ghcr.io/myflow-xyz/ci-node`: generic Node.js, Markdown, and OpenAPI jobs that do not require a frontend toolchain.
 - `ghcr.io/myflow-xyz/ci-vite`: TypeScript, Vite, Vitest, Oxlint, and Oxfmt quality and build jobs.
 - `ghcr.io/myflow-xyz/ci-playwright`: Vite jobs that also require a version-matched Chromium browser.
-- `ghcr.io/myflow-xyz/ci-postgres`: PostgreSQL 18 service jobs requiring pgvector and PostgreSQL contrib extensions.
+- `ghcr.io/myflow-xyz/ci-postgres`: PostgreSQL 19 service jobs requiring pgvector and PostgreSQL contrib extensions.
 
 The seven job images support GitHub Actions `jobs.<job_id>.container`. `ci-postgres` is an independent service-image lineage and never inherits from a job image.
 

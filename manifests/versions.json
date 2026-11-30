@@ -22,8 +22,8 @@
       "digest": "sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
     },
     "pgvector": {
-      "reference": "docker.io/pgvector/pgvector:0.8.7-pg18-trixie",
-      "digest": "sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa"
+      "reference": "docker.io/pgvector/pgvector:0.8.7-pg19-trixie",
+      "digest": "sha256:ace863afa68a13560603dc7366fad0adb4f5ddd0a21c8f06418195f32e03fa08"
     }
   },
   "images": {
@@ -487,7 +487,7 @@
       }
     },
     "postgres": {
-      "postgres": "18",
+      "postgres": "19",
       "pgvector": "0.8.7",
       "gosu": {
         "version": "1.20",

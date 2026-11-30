@@ -166,11 +166,11 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 ## `ci-postgres`
 
-The pinned pgvector image supplies PostgreSQL `18.7`.
+The pinned pgvector image supplies PostgreSQL `19.0`.
 
 | Component | Version |
 | --- | --- |
-| `PostgreSQL` | `18` |
+| `PostgreSQL` | `19` |
 | `pgvector` | `0.8.7` |
 | `gosu` | `1.20` |
 
