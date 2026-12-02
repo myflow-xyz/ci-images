@@ -21,7 +21,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `ripgrep` | `16.0.0` |
 | `ShellCheck` | `0.11.0` |
 | `shellspec` | `0.28.1` |
-| `shfmt` | `3.14.1` |
+| `shfmt` | `3.15.0` |
 | `Trivy` | `0.77.0` |
 | `yq` | `4.54.3` |
 
