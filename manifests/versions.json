@@ -161,21 +161,21 @@
         "module": "github.com/google/osv-scanner/v2/cmd/osv-scanner",
         "dependency_overrides": {
           "golang.org/x/net": "v0.63.0",
-          "modernc.org/sqlite": "v1.63.0",
-          "modernc.org/libc": "v1.81.2",
+          "modernc.org/sqlite": "v1.64.0",
+          "modernc.org/libc": "v1.82.14",
           "go.opentelemetry.io/otel/trace": "v1.47.0"
         }
       },
       "trivy": {
-        "version": "0.76.2",
+        "version": "0.77.0",
         "source": "https://github.com/aquasecurity/trivy",
         "module": "github.com/aquasecurity/trivy/cmd/trivy",
         "dependency_overrides": {
           "golang.org/x/net": "v0.63.0",
           "google.golang.org/grpc": "v1.85.0",
           "github.com/go-jose/go-jose/v4": "v4.1.9",
-          "modernc.org/sqlite": "v1.63.0",
-          "modernc.org/libc": "v1.81.2",
+          "modernc.org/sqlite": "v1.64.0",
+          "modernc.org/libc": "v1.82.14",
           "github.com/klauspost/compress": "v1.20.5",
           "go.opentelemetry.io/otel/sdk": "v1.47.0",
           "github.com/moby/sys/user": "v0.5.1"
@@ -308,7 +308,7 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "82184cb4b60d52ea8a9de10909d9a8dcd248472c8c1ce83b7507a74939e91df1"
+        "lockfile_sha256": "18503493bc014f0acffe889a76cfa9571525c65f4143d72b0558bbabf8378ae7"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
@@ -326,8 +326,8 @@
           "golang.org/x/crypto": "v0.59.0",
           "golang.org/x/net": "v0.63.0",
           "google.golang.org/grpc": "v1.85.0",
-          "modernc.org/libc": "v1.81.2",
-          "modernc.org/sqlite": "v1.63.0",
+          "modernc.org/libc": "v1.82.14",
+          "modernc.org/sqlite": "v1.64.0",
           "github.com/andybalholm/brotli": "v1.3.0",
           "github.com/klauspost/compress": "v1.20.5"
         }
@@ -362,7 +362,7 @@
       }
     },
     "node": {
-      "runtime": "26.13.1",
+      "runtime": "26.14.0",
       "npm": {
         "version": "12.2.3",
         "asset": {
@@ -370,7 +370,7 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "e4a50bae6a7beba85575d7666795ba9ef7b4e7c9a8a047552265c35bbebace4a",
+        "lockfile_sha256": "e6f3a8425f19b77edc75ee556cc3323dec4890c0feb0f844498e0a177e8e5901",
         "dependency_replacements": {
           "brace-expansion": "5.1.2",
           "http-cache-semantics": "4.3.0",
@@ -379,7 +379,7 @@
           "tar": "7.5.24",
           "undici": "6.29.1",
           "glob": "14.0.7",
-          "minimatch": "11.0.9",
+          "minimatch": "11.0.10",
           "path-scurry": "3.0.3",
           "@isaacs/nonrecursive-glob-match": "1.1.0",
           "lru-cache": "11.5.4"
@@ -404,9 +404,9 @@
           }
         }
       },
-      "bundle_version": "25",
+      "bundle_version": "26",
       "lockfile": "images/node/npm/package-lock.json",
-      "lockfile_sha256": "351c923d86fe5b84adaf3d541e0577f59ff2a8c6d8ee5bd787ec5b001369491a",
+      "lockfile_sha256": "68f16bac9149ca959950385ef30c56b116ab18a36e9caf67526f97c1c6ea69ab",
       "pnpm": {
         "version": "12.25.1",
         "store_version": "11",
@@ -422,23 +422,23 @@
           }
         }
       },
-      "redocly": "2.84.0",
+      "redocly": "2.86.0",
       "source": "https://nodejs.org/dist/",
       "assets": {
         "amd64": {
-          "url": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-x64.tar.xz",
-          "sha256": "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864"
+          "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.xz",
+          "sha256": "9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1"
         },
         "arm64": {
-          "url": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-arm64.tar.xz",
-          "sha256": "89e1853138db51e8b82d3e98ba9c0d3f2956a28e5e55ea1b7e12d25aae92d5dd"
+          "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.xz",
+          "sha256": "99064162db575e6a4cf77a6c34ea278b41d535808078766ec6ebd833915e872b"
         }
       }
     },
     "vite": {
-      "bundle_version": "31",
+      "bundle_version": "32",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "8dd64a185fa07364bb87a2df012515ad74644667401ddc06271dee7f70115c87",
+      "lockfile_sha256": "1abd05bafbc77e36307bfca481038cacabc41454549427dc8fe055bec691e4d9",
       "typescript": "7.0.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/typescript-go",
@@ -454,7 +454,7 @@
       "vite": "8.3.8",
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
-      "oxlint": "1.95.0",
+      "oxlint": "1.96.0",
       "oxlint_tsgolint": "7.0.2009",
       "oxlint_tsgolint_source": {
         "repository": "https://github.com/oxc-project/tsgolint",
@@ -466,9 +466,9 @@
       "oxfmt": "0.80.0"
     },
     "playwright": {
-      "version": "1.65.1",
+      "version": "1.65.2",
       "lockfile": "images/playwright/npm/package-lock.json",
-      "lockfile_sha256": "b2ac92eae6f9bbc8992d9e02fe5db6d381783ebb46563bdbe4e9e49b872d4642",
+      "lockfile_sha256": "33cd8f5aa7ba2ff8d1726345a4235d50c0e078c6a456b7c73726dd580880bcf0",
       "debian_packages": {
         "lockfiles": {
           "amd64": {
@@ -538,10 +538,10 @@
       }
     },
     "openssl": {
-      "version": "4.1.0",
+      "version": "4.1.1",
       "asset": {
-        "url": "https://github.com/openssl/openssl/releases/download/openssl-4.1.0/openssl-4.1.0.tar.gz",
-        "sha256": "50c17baf54cb008f6ce42d50deb4b28050a1aad711636cabd4b241c7e90cc2fd"
+        "url": "https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz",
+        "sha256": "cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62"
       }
     },
     "rust": {

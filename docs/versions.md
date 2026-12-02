@@ -22,7 +22,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `ShellCheck` | `0.11.0` |
 | `shellspec` | `0.28.1` |
 | `shfmt` | `3.14.1` |
-| `Trivy` | `0.76.2` |
+| `Trivy` | `0.77.0` |
 | `yq` | `4.54.3` |
 
 ### Direct Debian packages
@@ -125,11 +125,11 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Component | Version |
 | --- | --- |
-| `Node.js` | `26.13.1` |
+| `Node.js` | `26.14.0` |
 | `npm` | `12.2.3` |
 | `pnpm` | `12.25.1` |
 | `markdownlint-cli2` | `0.24.2` |
-| `@redocly/cli` | `2.84.0` |
+| `@redocly/cli` | `2.86.0` |
 
 ## `ci-vite`
 
@@ -141,7 +141,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `vite` | `8.3.8` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
-| `oxlint` | `1.95.0` |
+| `oxlint` | `1.96.0` |
 | `oxlint-tsgolint` | `7.0.2009` |
 | `oxfmt` | `0.80.0` |
 
@@ -149,7 +149,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Component | Version |
 | --- | --- |
-| `@playwright/test` | `1.65.1` |
+| `@playwright/test` | `1.65.2` |
 
 | Package | Version |
 | --- | --- |
