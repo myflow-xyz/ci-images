@@ -308,7 +308,7 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "18503493bc014f0acffe889a76cfa9571525c65f4143d72b0558bbabf8378ae7"
+        "lockfile_sha256": "274ef030c13b809366da4ed2a22f384a13e779370848ad0e207e1337cb2d9386"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
@@ -404,9 +404,9 @@
           }
         }
       },
-      "bundle_version": "26",
+      "bundle_version": "27",
       "lockfile": "images/node/npm/package-lock.json",
-      "lockfile_sha256": "68f16bac9149ca959950385ef30c56b116ab18a36e9caf67526f97c1c6ea69ab",
+      "lockfile_sha256": "c95fbc633d8fe695bdfc3b9568f144668c27ec8c244dda388da35bc899ce3131",
       "pnpm": {
         "version": "12.25.1",
         "store_version": "11",
@@ -422,7 +422,7 @@
           }
         }
       },
-      "redocly": "2.86.0",
+      "redocly": "2.87.0",
       "source": "https://nodejs.org/dist/",
       "assets": {
         "amd64": {
@@ -436,9 +436,9 @@
       }
     },
     "vite": {
-      "bundle_version": "32",
+      "bundle_version": "33",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "1abd05bafbc77e36307bfca481038cacabc41454549427dc8fe055bec691e4d9",
+      "lockfile_sha256": "5aaa931b57ebfc36b73bc745191288d2a275a92795334221c801e93c7862039f",
       "typescript": "7.0.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/typescript-go",

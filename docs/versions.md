@@ -129,7 +129,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `npm` | `12.2.3` |
 | `pnpm` | `12.25.1` |
 | `markdownlint-cli2` | `0.24.2` |
-| `@redocly/cli` | `2.86.0` |
+| `@redocly/cli` | `2.87.0` |
 
 ## `ci-vite`
 
