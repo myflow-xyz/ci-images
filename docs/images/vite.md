@@ -10,7 +10,7 @@ The compatibility bundle includes:
 - Vite 8.3.8;
 - Vitest 5.1.2;
 - `@vitest/coverage-v8` 5.1.2;
-- Oxlint 1.95.0;
+- Oxlint 1.96.0;
 - `oxlint-tsgolint` 7.0.2009;
 - Oxfmt 0.80.0.
 
