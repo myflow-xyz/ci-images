@@ -95,8 +95,7 @@ resolve_shared_group_identity() {
 			fail "shared group must be local: ${shared_group}"
 		[[ $phase == plan ]] ||
 			fail "shared group is unavailable: ${shared_group}"
-		((${#keyed_gid_records[@]} == 0 &&
-		${#local_shared_gid_records[@]} == 0)) ||
+		((${#keyed_gid_records[@]} == 0 && ${#local_shared_gid_records[@]} == 0)) ||
 			fail "cannot create ${shared_group}: GID ${shared_group_gid} is already in use"
 		shared_group_state=create
 		return
