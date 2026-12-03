@@ -370,13 +370,13 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "e6f3a8425f19b77edc75ee556cc3323dec4890c0feb0f844498e0a177e8e5901",
+        "lockfile_sha256": "0eb2d949d44e67fa7baea68f58e88718fe6e00c94e52eedc51af36c53ed81240",
         "dependency_replacements": {
           "brace-expansion": "5.1.2",
           "http-cache-semantics": "4.3.0",
           "ip-address": "10.7.7",
           "postcss-selector-parser": "7.2.1",
-          "tar": "7.5.24",
+          "tar": "8.1.0",
           "undici": "6.29.1",
           "glob": "14.0.7",
           "minimatch": "11.0.10",
