@@ -7,7 +7,7 @@
 The compatibility bundle includes:
 
 - TypeScript 7.0.2 (`tsc`), with TypeScript 6.0.3 available as `tsc6` for tools that still require its API;
-- Vite 8.3.8;
+- Vite 8.4.1;
 - Vitest 5.1.2;
 - `@vitest/coverage-v8` 5.1.2;
 - Oxlint 1.96.0;
