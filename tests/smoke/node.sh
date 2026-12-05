@@ -67,6 +67,7 @@ JS
 	"require('${npm_root}/postcss-selector-parser/package.json').version") == "$EXPECTED_NPM_POSTCSS_SELECTOR_PARSER_VERSION" ]]
 [[ $(node --print \
 	"require('${npm_root}/tar/package.json').version") == "$EXPECTED_NPM_TAR_VERSION" ]]
+bash "$(dirname "${BASH_SOURCE[0]}")/npm-tar.sh"
 [[ $(node --print \
 	"require('${npm_root}/undici/package.json').version") == "$EXPECTED_NPM_UNDICI_VERSION" ]]
 

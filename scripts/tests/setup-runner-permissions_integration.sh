@@ -455,12 +455,12 @@ for target in "${targets[@]}"; do
 		! -gid "$group_gid" \
 		-print \
 		-quit |
-		grep -q .; then
+		grep . >/dev/null; then
 		fail "descendant group ownership was not normalized below ${target}"
 	fi
 
 	if find "$target" -type d ! -perm 2775 -print -quit |
-		grep -q .; then
+		grep . >/dev/null; then
 		fail "directory permissions were not normalized below ${target}"
 	fi
 

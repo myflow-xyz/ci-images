@@ -116,6 +116,7 @@ RUN set -eu; \
 
 COPY images/node/npm-runtime/package.json \
   images/node/npm-runtime/package-lock.json \
+  images/node/npm-runtime/npm-${NPM_VERSION}-tar-8.patch \
   /var/tmp/npm-runtime/
 
 RUN --mount=from=node-runtime,source=/usr/local/lib/node_modules/npm,target=/usr/local/lib/node_modules/npm,ro \
@@ -133,6 +134,8 @@ RUN --mount=from=node-runtime,source=/usr/local/lib/node_modules/npm,target=/usr
     test "$(node --print \
       "require('/var/tmp/npm-package/package.json').version")" \
       = "${NPM_VERSION}"; \
+    git -C /var/tmp/npm-package apply \
+      "/var/tmp/npm-runtime/npm-${NPM_VERSION}-tar-8.patch"; \
     node /usr/local/lib/node_modules/npm/bin/npm-cli.js ci \
       --fund=false \
       --ignore-scripts \
