@@ -9,7 +9,7 @@
     "uid": 1001,
     "gid": 2001
   },
-  "debian_snapshot": "20261125T170000Z",
+  "debian_snapshot": "20261205T180000Z",
   "debian_updates_snapshot": "20261113T210000Z",
   "debian_additional_updates_snapshot": "20261130T060000Z",
   "upstream_images": {
@@ -85,25 +85,25 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/base/debian-packages.amd64.lock",
-            "lockfile_sha256": "6fcf8274fe5504b3b7c6a8b4c6facb8af811e0f4f67a7f7afb46e55113e8d826"
+            "lockfile_sha256": "2c9989ce9f533308deadb01d8b8d16366b062bf5effdf8bcd45ebb16bcde74e4"
           },
           "arm64": {
             "lockfile": "images/base/debian-packages.arm64.lock",
-            "lockfile_sha256": "51c171d9c42fe35b89aa3bc6e322eb684ea97ad0d9399d2a6fb7ed0cc0806f04"
+            "lockfile_sha256": "46a222ba4beb33be945d4f91a4a839db9149a8e4d50345decba51c79f56bbdd3"
           }
         }
       },
       "gh": {
-        "version": "2.106.0",
+        "version": "2.106.1",
         "source": "https://github.com/cli/cli",
         "assets": {
           "amd64": {
-            "url": "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_amd64.tar.gz",
-            "sha256": "a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033"
+            "url": "https://github.com/cli/cli/releases/download/v2.106.1/gh_2.106.1_linux_amd64.tar.gz",
+            "sha256": "1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d"
           },
           "arm64": {
-            "url": "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_arm64.tar.gz",
-            "sha256": "5e8a0c51e1a8345f36bd0b8bb88604b6a5388df16f3ab3e3b9b6d794fa223a67"
+            "url": "https://github.com/cli/cli/releases/download/v2.106.1/gh_2.106.1_linux_arm64.tar.gz",
+            "sha256": "b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024"
           }
         },
         "embedded_dependencies": {
@@ -124,7 +124,7 @@
         "source": "https://github.com/git-lfs/git-lfs",
         "module": "github.com/git-lfs/git-lfs/v3",
         "dependency_overrides": {
-          "golang.org/x/crypto": "v0.59.0",
+          "golang.org/x/crypto": "v0.60.0",
           "golang.org/x/net": "v0.63.0",
           "github.com/klauspost/compress": "v1.20.5"
         }
@@ -137,7 +137,7 @@
           "github.com/klauspost/compress": "v1.20.5",
           "github.com/nwaples/rardecode/v2": "v2.4.6",
           "github.com/ulikunitz/xz": "v0.5.18",
-          "golang.org/x/crypto": "v0.59.0",
+          "golang.org/x/crypto": "v0.60.0",
           "github.com/andybalholm/brotli": "v1.3.0"
         }
       },
@@ -163,7 +163,7 @@
           "golang.org/x/net": "v0.63.0",
           "modernc.org/sqlite": "v1.64.0",
           "modernc.org/libc": "v1.82.14",
-          "go.opentelemetry.io/otel/trace": "v1.47.0"
+          "go.opentelemetry.io/otel/trace": "v1.48.0"
         }
       },
       "trivy": {
@@ -177,7 +177,7 @@
           "modernc.org/sqlite": "v1.64.0",
           "modernc.org/libc": "v1.82.14",
           "github.com/klauspost/compress": "v1.20.5",
-          "go.opentelemetry.io/otel/sdk": "v1.47.0",
+          "go.opentelemetry.io/otel/sdk": "v1.48.0",
           "github.com/moby/sys/user": "v0.5.1"
         }
       },
@@ -204,16 +204,16 @@
         }
       },
       "shellcheck": {
-        "version": "0.11.0",
+        "version": "0.12.0",
         "source": "https://github.com/koalaman/shellcheck",
         "assets": {
           "amd64": {
-            "url": "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz",
-            "sha256": "b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6"
+            "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz",
+            "sha256": "11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e"
           },
           "arm64": {
-            "url": "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.aarch64.tar.gz",
-            "sha256": "68a8133197a50beb8803f8d42f9908d1af1c5540d4bb05fdfca8c1fa47decefc"
+            "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.gz",
+            "sha256": "67c620344c90f87fe229844d537bc45499c9e6bb93efeb136d0ccf05b6f51aed"
           }
         }
       },
@@ -259,7 +259,7 @@
         "dependency_overrides": {
           "golang.org/x/net": "v0.63.0",
           "github.com/klauspost/compress": "v1.20.5",
-          "go.opentelemetry.io/otel/sdk": "v1.47.0"
+          "go.opentelemetry.io/otel/sdk": "v1.48.0"
         }
       },
       "buildx": {
@@ -308,7 +308,7 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "274ef030c13b809366da4ed2a22f384a13e779370848ad0e207e1337cb2d9386"
+        "lockfile_sha256": "a1c76b960dd57fd6de5e4207a20d5d1ebe83d88f87f924280f04fbe098772dbc"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
@@ -323,7 +323,7 @@
         "module": "github.com/pressly/goose/v3/cmd/goose",
         "version": "v3.30.2",
         "dependency_overrides": {
-          "golang.org/x/crypto": "v0.59.0",
+          "golang.org/x/crypto": "v0.60.0",
           "golang.org/x/net": "v0.63.0",
           "google.golang.org/grpc": "v1.85.0",
           "modernc.org/libc": "v1.82.14",
@@ -370,14 +370,14 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "0eb2d949d44e67fa7baea68f58e88718fe6e00c94e52eedc51af36c53ed81240",
+        "lockfile_sha256": "8a8aa2516840afd904a7d063a801934b24b4f3511c01be42e78c315a6510e484",
         "dependency_replacements": {
           "brace-expansion": "5.1.2",
           "http-cache-semantics": "4.3.0",
           "ip-address": "10.7.7",
           "postcss-selector-parser": "7.2.1",
-          "tar": "8.1.0",
-          "undici": "6.29.1",
+          "tar": "8.1.3",
+          "undici": "6.29.2",
           "glob": "14.0.7",
           "minimatch": "11.0.10",
           "path-scurry": "3.0.3",
@@ -408,17 +408,17 @@
       "lockfile": "images/node/npm/package-lock.json",
       "lockfile_sha256": "c95fbc633d8fe695bdfc3b9568f144668c27ec8c244dda388da35bc899ce3131",
       "pnpm": {
-        "version": "12.25.1",
+        "version": "12.27.0",
         "store_version": "11",
         "source": "https://github.com/pnpm/pnpm",
         "assets": {
           "amd64": {
-            "url": "https://github.com/pnpm/pnpm/releases/download/v12.25.1/pnpm-linux-x64.tar.gz",
-            "sha256": "390495e98adbed7ff00d8c2828d68ee39ad0b5bd95490e1e1be745e5fdbb7723"
+            "url": "https://github.com/pnpm/pnpm/releases/download/v12.27.0/pnpm-linux-x64.tar.gz",
+            "sha256": "6b0aafd6ce9018203dc8121818f011f74a822dbc55c172f96061f67f9e0d2e0a"
           },
           "arm64": {
-            "url": "https://github.com/pnpm/pnpm/releases/download/v12.25.1/pnpm-linux-arm64.tar.gz",
-            "sha256": "808a65b1794fd9da3f573e250694fd643c5c756c3c4dd54df36dafb165c710a3"
+            "url": "https://github.com/pnpm/pnpm/releases/download/v12.27.0/pnpm-linux-arm64.tar.gz",
+            "sha256": "793a9f711e7fad7d13e2feacf2c561a18c86804d86e2cebc35a0d6f036733f8a"
           }
         }
       },
@@ -436,9 +436,9 @@
       }
     },
     "vite": {
-      "bundle_version": "33",
+      "bundle_version": "34",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "5aaa931b57ebfc36b73bc745191288d2a275a92795334221c801e93c7862039f",
+      "lockfile_sha256": "efae5cd469508629b16927697ffcc30e22365aa35c33f4178258197734081174",
       "typescript": "7.0.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/typescript-go",
@@ -451,7 +451,7 @@
         "compat_package": "6.0.2",
         "compiler": "6.0.3"
       },
-      "vite": "8.3.8",
+      "vite": "8.4.1",
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
       "oxlint": "1.96.0",

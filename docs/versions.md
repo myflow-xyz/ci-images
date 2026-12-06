@@ -9,7 +9,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `Bash` | `5.3.20` |
 | `Git` | `2.56.1` |
 | `Git LFS` | `3.8.1` |
-| `GitHub CLI` | `2.106.0` |
+| `GitHub CLI` | `2.106.1` |
 | `CPython` | `3.15.2` |
 | `Docker CLI` | `29.10.1` |
 | `Docker Compose` | `5.8.1` |
@@ -19,7 +19,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `jq` | `1.8.2` |
 | `osv-scanner` | `2.7.1` |
 | `ripgrep` | `16.0.0` |
-| `ShellCheck` | `0.11.0` |
+| `ShellCheck` | `0.12.0` |
 | `shellspec` | `0.28.1` |
 | `shfmt` | `3.15.0` |
 | `Trivy` | `0.77.0` |
@@ -79,7 +79,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `ncurses-bin` | `6.6+20260608-2` |
 | `netbase` | `6.5` |
 | `netcat-openbsd` | `1.229-1` |
-| `openssl` | `3.5.9-1~deb13u1` |
+| `openssl` | `3.5.10-1~deb13u1` |
 | `perl` | `5.44.0-3` |
 | `perl-base` | `5.44.0-3` |
 | `perl-modules-5.44` | `5.44.0-3` |
@@ -127,7 +127,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `Node.js` | `26.14.0` |
 | `npm` | `12.2.3` |
-| `pnpm` | `12.25.1` |
+| `pnpm` | `12.27.0` |
 | `markdownlint-cli2` | `0.24.2` |
 | `@redocly/cli` | `2.87.0` |
 
@@ -138,7 +138,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `@typescript/native` | `7.0.2` |
 | `TypeScript compatibility package` | `6.0.2` |
 | `TypeScript legacy compiler` | `6.0.3` |
-| `vite` | `8.3.8` |
+| `vite` | `8.4.1` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
 | `oxlint` | `1.96.0` |
