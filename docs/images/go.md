@@ -6,13 +6,13 @@
 
 The initial image contract includes:
 
-- Go 1.27.4, installed from the official per-architecture archive after SHA-256 verification, with local toolchain selection and the JSON v2 implementation enabled by default;
+- Go 1.27.5, installed from the official per-architecture archive after SHA-256 verification, with local toolchain selection and the JSON v2 implementation enabled by default;
 - a C compiler, libc development headers, and native build prerequisites for race-enabled tests;
 - Go's standard build, format, vet, test, and coverage commands;
 - HTTP/API end-to-end testing with Hurl 8.1.0 and request formatting with `hurlfmt`;
 - sqlc 1.31.1;
 - Goose 3.30.2;
-- golangci-lint 2.15.0;
+- golangci-lint 2.16.0;
 - `goimports` 0.53.0 and `govulncheck` 1.10.0.
 
 External Go executables are built from exact module versions into immutable versioned directories. Stable links are exposed through `/opt/ci-tools/bin`.

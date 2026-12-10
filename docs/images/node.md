@@ -6,9 +6,9 @@
 
 The initial image contract includes:
 
-- Node.js 26.14.0 from a checksum-pinned official Linux binary archive;
+- Node.js 26.15.0 from a checksum-pinned official Linux binary archive;
 - npm and npx 12.2.3 from a hash-verified release artifact;
-- pnpm 12.27.0 from a checksum-pinned official Linux binary archive;
+- pnpm 12.28.0 from a checksum-pinned official Linux binary archive;
 - `markdownlint-cli2` 0.24.2;
 - Redocly CLI 2.87.0 for OpenAPI validation;
 - explicit npm and pnpm cache paths.
@@ -28,7 +28,7 @@ The Markdown bundle also applies a source-checked local patch for [GHSA-vfj7-8cj
 This image adds these variables to the [`ci-base` environment](base.md#runtime-environment):
 
 ```text
-NODE_VERSION=26.14.0
+NODE_VERSION=26.15.0
 NPM_CONFIG_CACHE=/var/cache/npm
 PNPM_CONFIG_STORE_DIR=/var/cache/pnpm/store
 ```
@@ -48,7 +48,7 @@ npm cache=/var/cache/npm
 pnpm store=/var/cache/pnpm/store
 ```
 
-pnpm creates a store-format directory below the configured store root. pnpm 12.27.0 uses store format `v11`. The manifest records the CLI and store-format versions independently. The caches contain package content only. Do not persist `node_modules`, build output, or a repository workspace.
+pnpm creates a store-format directory below the configured store root. pnpm 12.28.0 uses store format `v11`. The manifest records the CLI and store-format versions independently. The caches contain package content only. Do not persist `node_modules`, build output, or a repository workspace.
 
 ## Usage
 

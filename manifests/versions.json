@@ -9,7 +9,7 @@
     "uid": 1001,
     "gid": 2001
   },
-  "debian_snapshot": "20261205T180000Z",
+  "debian_snapshot": "20261209T151115Z",
   "debian_updates_snapshot": "20261113T210000Z",
   "debian_additional_updates_snapshot": "20261130T060000Z",
   "upstream_images": {
@@ -63,8 +63,8 @@
         "source": "https://github.com/rhysd/actionlint",
         "module": "github.com/rhysd/actionlint/cmd/actionlint",
         "dependency_overrides": {
-          "golang.org/x/sys": "v0.50.0",
-          "golang.org/x/net": "v0.63.0"
+          "golang.org/x/sys": "v0.51.0",
+          "golang.org/x/net": "v0.65.0"
         }
       },
       "bash": {
@@ -106,6 +106,7 @@
             "sha256": "b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024"
           }
         },
+        "embedded_go_version": "1.27.4",
         "embedded_dependencies": {
           "golang.org/x/crypto": "v0.59.0",
           "golang.org/x/net": "v0.62.0"
@@ -124,8 +125,8 @@
         "source": "https://github.com/git-lfs/git-lfs",
         "module": "github.com/git-lfs/git-lfs/v3",
         "dependency_overrides": {
-          "golang.org/x/crypto": "v0.60.0",
-          "golang.org/x/net": "v0.63.0",
+          "golang.org/x/crypto": "v0.61.0",
+          "golang.org/x/net": "v0.65.0",
           "github.com/klauspost/compress": "v1.20.5"
         }
       },
@@ -137,7 +138,7 @@
           "github.com/klauspost/compress": "v1.20.5",
           "github.com/nwaples/rardecode/v2": "v2.4.6",
           "github.com/ulikunitz/xz": "v0.5.18",
-          "golang.org/x/crypto": "v0.60.0",
+          "golang.org/x/crypto": "v0.61.0",
           "github.com/andybalholm/brotli": "v1.3.0"
         }
       },
@@ -160,7 +161,7 @@
         "source": "https://github.com/google/osv-scanner",
         "module": "github.com/google/osv-scanner/v2/cmd/osv-scanner",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.63.0",
+          "golang.org/x/net": "v0.65.0",
           "modernc.org/sqlite": "v1.64.0",
           "modernc.org/libc": "v1.82.14",
           "go.opentelemetry.io/otel/trace": "v1.48.0"
@@ -171,8 +172,8 @@
         "source": "https://github.com/aquasecurity/trivy",
         "module": "github.com/aquasecurity/trivy/cmd/trivy",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.63.0",
-          "google.golang.org/grpc": "v1.85.0",
+          "golang.org/x/net": "v0.65.0",
+          "google.golang.org/grpc": "v1.85.1",
           "github.com/go-jose/go-jose/v4": "v4.1.9",
           "modernc.org/sqlite": "v1.64.0",
           "modernc.org/libc": "v1.82.14",
@@ -182,11 +183,11 @@
         }
       },
       "python": {
-        "version": "3.15.2",
+        "version": "3.15.3",
         "source": "https://www.python.org/",
         "asset": {
-          "url": "https://www.python.org/ftp/python/3.15.2/Python-3.15.2.tar.xz",
-          "sha256": "8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de"
+          "url": "https://www.python.org/ftp/python/3.15.3/Python-3.15.3.tar.xz",
+          "sha256": "56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8"
         }
       },
       "ripgrep": {
@@ -235,8 +236,8 @@
         "source": "https://github.com/mikefarah/yq",
         "module": "github.com/mikefarah/yq/v4",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.63.0",
-          "golang.org/x/text": "v0.44.0"
+          "golang.org/x/net": "v0.65.0",
+          "golang.org/x/text": "v0.45.0"
         }
       },
       "docker": {
@@ -245,7 +246,7 @@
         "module": "github.com/docker/cli",
         "commit": "c48360f51c53d2029ab6721ad4d012f9e14df846",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.63.0",
+          "golang.org/x/net": "v0.65.0",
           "github.com/go-jose/go-jose/v4": "v4.1.9"
         },
         "embedded_dependencies": {
@@ -257,7 +258,7 @@
         "source": "https://github.com/docker/compose",
         "module": "github.com/docker/compose/v5",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.63.0",
+          "golang.org/x/net": "v0.65.0",
           "github.com/klauspost/compress": "v1.20.5",
           "go.opentelemetry.io/otel/sdk": "v1.48.0"
         }
@@ -269,7 +270,7 @@
         "module_sum": "h1:s4hM0MAtwEuEIVSHKkPpdo0gxP5FYzJc5/s65jVB2vc=",
         "dependency_overrides": {
           "github.com/moby/go-archive": "v0.3.3",
-          "golang.org/x/net": "v0.63.0"
+          "golang.org/x/net": "v0.65.0"
         }
       },
       "libexpat": {
@@ -287,16 +288,16 @@
       }
     },
     "go": {
-      "runtime": "1.27.4",
+      "runtime": "1.27.5",
       "source": "https://go.dev/dl/",
       "assets": {
         "amd64": {
-          "url": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz",
-          "sha256": "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+          "url": "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz",
+          "sha256": "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
         },
         "arm64": {
-          "url": "https://go.dev/dl/go1.27.4.linux-arm64.tar.gz",
-          "sha256": "3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92"
+          "url": "https://go.dev/dl/go1.27.5.linux-arm64.tar.gz",
+          "sha256": "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
         }
       },
       "hurl": {
@@ -308,14 +309,14 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "a1c76b960dd57fd6de5e4207a20d5d1ebe83d88f87f924280f04fbe098772dbc"
+        "lockfile_sha256": "06a12b2bad6f9e8b2ab62138f35def0f09dbe32675c240206d3ef8cb952f6d00"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
         "version": "v1.31.1",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.63.0",
-          "google.golang.org/grpc": "v1.85.0",
+          "golang.org/x/net": "v0.65.0",
+          "google.golang.org/grpc": "v1.85.1",
           "github.com/google/cel-go": "v0.30.0"
         }
       },
@@ -323,9 +324,9 @@
         "module": "github.com/pressly/goose/v3/cmd/goose",
         "version": "v3.30.2",
         "dependency_overrides": {
-          "golang.org/x/crypto": "v0.60.0",
-          "golang.org/x/net": "v0.63.0",
-          "google.golang.org/grpc": "v1.85.0",
+          "golang.org/x/crypto": "v0.61.0",
+          "golang.org/x/net": "v0.65.0",
+          "google.golang.org/grpc": "v1.85.1",
           "modernc.org/libc": "v1.82.14",
           "modernc.org/sqlite": "v1.64.0",
           "github.com/andybalholm/brotli": "v1.3.0",
@@ -334,16 +335,16 @@
       },
       "golangci_lint": {
         "module": "github.com/golangci/golangci-lint/v2/cmd/golangci-lint",
-        "version": "v2.15.0",
+        "version": "v2.16.0",
         "dependency_overrides": {
-          "golang.org/x/text": "v0.44.0"
+          "golang.org/x/text": "v0.45.0"
         }
       },
       "goimports": {
         "module": "golang.org/x/tools/cmd/goimports",
         "version": "v0.53.0",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.63.0"
+          "golang.org/x/net": "v0.65.0"
         }
       },
       "govulncheck": {
@@ -351,10 +352,10 @@
         "version": "v1.10.0"
       },
       "linux_libc_dev": {
-        "version": "7.3.6-1",
+        "version": "7.3.8-1",
         "asset": {
-          "url": "https://snapshot.debian.org/archive/debian/20261125T170000Z/pool/main/l/linux/linux-libc-dev_7.3.6-1_all.deb",
-          "sha256": "5385b22cdd5c7796d1b9b40c3d49e47a30600b799f6c336497bd33d04ebaf97d"
+          "url": "https://snapshot.debian.org/archive/debian/20261209T151115Z/pool/main/l/linux/linux-libc-dev_7.3.8-1_all.deb",
+          "sha256": "9e5ebe66b1baf8e11459baff3173fea6b89b35617f96fee54c8a81c119391da4"
         }
       },
       "libxml2": {
@@ -362,7 +363,7 @@
       }
     },
     "node": {
-      "runtime": "26.14.0",
+      "runtime": "26.15.0",
       "npm": {
         "version": "12.2.3",
         "asset": {
@@ -370,16 +371,16 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "8a8aa2516840afd904a7d063a801934b24b4f3511c01be42e78c315a6510e484",
+        "lockfile_sha256": "a5591b11749c2d02a7a193166c0318d5c689bed4d9ff3d11d308e2ee08d2183a",
         "dependency_replacements": {
-          "brace-expansion": "5.1.2",
+          "brace-expansion": "5.1.4",
           "http-cache-semantics": "4.3.0",
           "ip-address": "10.7.7",
           "postcss-selector-parser": "7.2.1",
-          "tar": "8.1.3",
+          "tar": "8.1.6",
           "undici": "6.29.2",
-          "glob": "14.0.7",
-          "minimatch": "11.0.10",
+          "glob": "14.0.9",
+          "minimatch": "11.0.12",
           "path-scurry": "3.0.3",
           "@isaacs/nonrecursive-glob-match": "1.1.0",
           "lru-cache": "11.5.4"
@@ -408,17 +409,17 @@
       "lockfile": "images/node/npm/package-lock.json",
       "lockfile_sha256": "c95fbc633d8fe695bdfc3b9568f144668c27ec8c244dda388da35bc899ce3131",
       "pnpm": {
-        "version": "12.27.0",
+        "version": "12.28.0",
         "store_version": "11",
         "source": "https://github.com/pnpm/pnpm",
         "assets": {
           "amd64": {
-            "url": "https://github.com/pnpm/pnpm/releases/download/v12.27.0/pnpm-linux-x64.tar.gz",
-            "sha256": "6b0aafd6ce9018203dc8121818f011f74a822dbc55c172f96061f67f9e0d2e0a"
+            "url": "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-x64.tar.gz",
+            "sha256": "1ff4db79e0b3d029189e7c1ae8e23e7de1ea0136f180e7e87fcbb283af1e0ee4"
           },
           "arm64": {
-            "url": "https://github.com/pnpm/pnpm/releases/download/v12.27.0/pnpm-linux-arm64.tar.gz",
-            "sha256": "793a9f711e7fad7d13e2feacf2c561a18c86804d86e2cebc35a0d6f036733f8a"
+            "url": "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-arm64.tar.gz",
+            "sha256": "ba1f5acb84b931e38fc5271251f8e0664081e2fa2ca4de36dd64063e155d4491"
           }
         }
       },
@@ -426,25 +427,25 @@
       "source": "https://nodejs.org/dist/",
       "assets": {
         "amd64": {
-          "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.xz",
-          "sha256": "9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1"
+          "url": "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz",
+          "sha256": "8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6"
         },
         "arm64": {
-          "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.xz",
-          "sha256": "99064162db575e6a4cf77a6c34ea278b41d535808078766ec6ebd833915e872b"
+          "url": "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-arm64.tar.xz",
+          "sha256": "9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af"
         }
       }
     },
     "vite": {
-      "bundle_version": "34",
+      "bundle_version": "35",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "efae5cd469508629b16927697ffcc30e22365aa35c33f4178258197734081174",
+      "lockfile_sha256": "d6e049f9ed334f77ae88d3681c4165975d26f30d7903dcbc22c43a8ba13de16e",
       "typescript": "7.0.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/typescript-go",
         "commit": "2bd066d87f5bafd315be9f40889d0a60b9e58e0b",
         "dependency_overrides": {
-          "golang.org/x/text": "v0.44.0"
+          "golang.org/x/text": "v0.45.0"
         }
       },
       "typescript_legacy": {
@@ -454,13 +455,13 @@
       "vite": "8.4.1",
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
-      "oxlint": "1.96.0",
+      "oxlint": "1.97.0",
       "oxlint_tsgolint": "7.0.2009",
       "oxlint_tsgolint_source": {
         "repository": "https://github.com/oxc-project/tsgolint",
         "commit": "dd617d51d187882176a4e8cc7b9efdcd2a0d9e5e",
         "dependency_overrides": {
-          "golang.org/x/text": "v0.44.0"
+          "golang.org/x/text": "v0.45.0"
         }
       },
       "oxfmt": "0.80.0"
@@ -491,7 +492,7 @@
         "commit": "29b939aa5bd4dc588af765b8248f6e39150d2565",
         "dependency_overrides": {
           "github.com/moby/sys/user": "v0.5.1",
-          "golang.org/x/sys": "v0.50.0"
+          "golang.org/x/sys": "v0.51.0"
         }
       },
       "debian_packages": {

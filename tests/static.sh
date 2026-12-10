@@ -225,7 +225,7 @@ jq --exit-status '
     ($buildx.commit | test("^[0-9a-f]{40}$")) and
     ($buildx.module_sum | test("^h1:[A-Za-z0-9+/]{43}=$")) and
     $buildx.dependency_overrides["github.com/moby/go-archive"] == "v0.3.3" and
-    $buildx.dependency_overrides["golang.org/x/net"] == "v0.63.0") and
+    $buildx.dependency_overrides["golang.org/x/net"] == "v0.65.0") and
   .images.node.parent == "images.base" and
   .images.vite.parent == "images.node" and
   .images.playwright.parent == "images.vite" and
@@ -248,6 +248,7 @@ jq --exit-status '
     $bash.patches.lockfile == "images/base/bash-5.3-patches.sha256") and
   (.tools.base.gh as $gh |
     $gh.source == "https://github.com/cli/cli" and
+    ($gh.embedded_go_version | test("^1\\.[0-9]+\\.[0-9]+$")) and
     $gh.assets.amd64.url ==
       ($gh.source + "/releases/download/v" + $gh.version +
        "/gh_" + $gh.version + "_linux_amd64.tar.gz") and

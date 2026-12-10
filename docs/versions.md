@@ -10,7 +10,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `Git` | `2.56.1` |
 | `Git LFS` | `3.8.1` |
 | `GitHub CLI` | `2.106.1` |
-| `CPython` | `3.15.2` |
+| `CPython` | `3.15.3` |
 | `Docker CLI` | `29.10.1` |
 | `Docker Compose` | `5.8.1` |
 | `Docker Buildx` | `0.39.1` |
@@ -111,13 +111,13 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Component | Version |
 | --- | --- |
-| `Go` | `1.27.4` |
+| `Go` | `1.27.5` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
-| `linux-libc-dev` | `7.3.6-1` |
+| `linux-libc-dev` | `7.3.8-1` |
 | `Hurl` | `8.1.0` |
 | `sqlc` | `1.31.1` |
 | `goose` | `3.30.2` |
-| `golangci-lint` | `2.15.0` |
+| `golangci-lint` | `2.16.0` |
 | `goimports` | `0.53.0` |
 | `govulncheck` | `1.10.0` |
 
@@ -125,9 +125,9 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Component | Version |
 | --- | --- |
-| `Node.js` | `26.14.0` |
+| `Node.js` | `26.15.0` |
 | `npm` | `12.2.3` |
-| `pnpm` | `12.27.0` |
+| `pnpm` | `12.28.0` |
 | `markdownlint-cli2` | `0.24.2` |
 | `@redocly/cli` | `2.87.0` |
 
@@ -141,7 +141,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `vite` | `8.4.1` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
-| `oxlint` | `1.96.0` |
+| `oxlint` | `1.97.0` |
 | `oxlint-tsgolint` | `7.0.2009` |
 | `oxfmt` | `0.80.0` |
 
