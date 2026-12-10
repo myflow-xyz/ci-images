@@ -54,6 +54,7 @@ if [[ $target == all || $target == base ]]; then
 		--env \
 		"EXPECTED_ACTIONLINT_X_SYS_VERSION=$(json '.tools.base.actionlint.dependency_overrides["golang.org/x/sys"]')" \
 		--env "EXPECTED_GH_VERSION=$(json '.tools.base.gh.version')" \
+		--env "EXPECTED_GH_GO_VERSION=$(json '.tools.base.gh.embedded_go_version')" \
 		--env \
 		"EXPECTED_GH_X_CRYPTO_VERSION=$(json '.tools.base.gh.embedded_dependencies["golang.org/x/crypto"]')" \
 		--env \
