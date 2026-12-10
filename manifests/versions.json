@@ -22,8 +22,8 @@
       "digest": "sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
     },
     "pgvector": {
-      "reference": "docker.io/pgvector/pgvector:0.8.7-pg19-trixie",
-      "digest": "sha256:ace863afa68a13560603dc7366fad0adb4f5ddd0a21c8f06418195f32e03fa08"
+      "reference": "docker.io/pgvector/pgvector:1.0.0-pg19-trixie",
+      "digest": "sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837"
     }
   },
   "images": {
@@ -405,9 +405,9 @@
           }
         }
       },
-      "bundle_version": "27",
+      "bundle_version": "28",
       "lockfile": "images/node/npm/package-lock.json",
-      "lockfile_sha256": "c95fbc633d8fe695bdfc3b9568f144668c27ec8c244dda388da35bc899ce3131",
+      "lockfile_sha256": "b037954b3e15dff2dbbde4728e918466bbd3adc7661eedf55c09cad409a5c56a",
       "pnpm": {
         "version": "12.28.0",
         "store_version": "11",
@@ -423,7 +423,7 @@
           }
         }
       },
-      "redocly": "2.87.0",
+      "redocly": "2.89.0",
       "source": "https://nodejs.org/dist/",
       "assets": {
         "amd64": {
@@ -437,9 +437,9 @@
       }
     },
     "vite": {
-      "bundle_version": "35",
+      "bundle_version": "36",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "d6e049f9ed334f77ae88d3681c4165975d26f30d7903dcbc22c43a8ba13de16e",
+      "lockfile_sha256": "66884635519853e416d8b806f2086e36a9a0c4943214a8ce6dc0007a35e201ff",
       "typescript": "7.0.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/typescript-go",
@@ -452,7 +452,7 @@
         "compat_package": "6.0.2",
         "compiler": "6.0.3"
       },
-      "vite": "8.4.1",
+      "vite": "8.4.2",
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
       "oxlint": "1.97.0",
@@ -464,7 +464,7 @@
           "golang.org/x/text": "v0.45.0"
         }
       },
-      "oxfmt": "0.80.0"
+      "oxfmt": "0.82.0"
     },
     "playwright": {
       "version": "1.65.2",
@@ -485,7 +485,7 @@
     },
     "postgres": {
       "postgres": "19",
-      "pgvector": "0.8.7",
+      "pgvector": "1.0.0",
       "gosu": {
         "version": "1.20",
         "module": "github.com/tianon/gosu",

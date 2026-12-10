@@ -1,6 +1,6 @@
 # `ci-postgres`
 
-`ghcr.io/myflow-xyz/ci-postgres` is a GitHub Actions service image. It is built from a digest-pinned `pgvector/pgvector:0.8.7-pg19-trixie` image and does not inherit from a job image.
+`ghcr.io/myflow-xyz/ci-postgres` is a GitHub Actions service image. It is built from a digest-pinned `pgvector/pgvector:1.0.0-pg19-trixie` image and does not inherit from a job image.
 
 ## Included service contract
 
@@ -8,7 +8,7 @@ The image provides:
 
 - PostgreSQL 19 server and client utilities;
 - `pg_isready`, `psql`, `pg_dump`, and `pg_restore`;
-- pgvector 0.8.7 and the `vector` extension files;
+- pgvector 1.0.0 and the `vector` extension files;
 - PostgreSQL contrib support required by `pgcrypto`;
 - a health check driven by the runtime database name and user.
 
@@ -26,7 +26,7 @@ LC_ALL=en_US.utf8
 PATH=/opt/ci-tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/19/bin
 PGDATA=/var/lib/postgresql/19/docker
 PG_MAJOR=19
-PGVECTOR_VERSION=0.8.7
+PGVECTOR_VERSION=1.0.0
 ```
 
 This independent service lineage defines the same locale as `ci-base`, adds the `/opt/ci-tools/bin` prefix to the upstream `PATH`, preserves the upstream `PGDATA`, and exposes the service's PostgreSQL major and pgvector feature versions. Runtime values such as `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` are consumer inputs to the preserved upstream entrypoint, not image defaults.

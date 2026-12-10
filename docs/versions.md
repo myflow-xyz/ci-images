@@ -129,7 +129,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `npm` | `12.2.3` |
 | `pnpm` | `12.28.0` |
 | `markdownlint-cli2` | `0.24.2` |
-| `@redocly/cli` | `2.87.0` |
+| `@redocly/cli` | `2.89.0` |
 
 ## `ci-vite`
 
@@ -138,12 +138,12 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `@typescript/native` | `7.0.2` |
 | `TypeScript compatibility package` | `6.0.2` |
 | `TypeScript legacy compiler` | `6.0.3` |
-| `vite` | `8.4.1` |
+| `vite` | `8.4.2` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
 | `oxlint` | `1.97.0` |
 | `oxlint-tsgolint` | `7.0.2009` |
-| `oxfmt` | `0.80.0` |
+| `oxfmt` | `0.82.0` |
 
 ## `ci-playwright`
 
@@ -162,12 +162,12 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 ## `ci-postgres`
 
-The pinned pgvector image supplies PostgreSQL `19.0`.
+The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `19.0-2.pgdg13+1`.
 
 | Component | Version |
 | --- | --- |
 | `PostgreSQL` | `19` |
-| `pgvector` | `0.8.7` |
+| `pgvector` | `1.0.0` |
 | `gosu` | `1.20` |
 
 | Package | Version |
