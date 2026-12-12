@@ -1,12 +1,29 @@
 # Install or upgrade ci-utils
 
-Use a published Git tag with the archive for your runner and its checksum file. The pinned example uses `v0.0.31`. Earlier image-only releases have no native assets. Run the bootstrap from that same tag under your runner account. Use a Linux administrator shell for the system-wide maintenance service.
+Run this Bash command under your runner account. For the system-wide maintenance service, use a Linux administrator shell. The command looks up the latest stable GitHub release once and uses the same tag for the installer, archive and checksum file.
 
 ```bash
-(set -eu; v=0.0.31; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -fsSL --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/myflow-xyz/ci-images/v$v/scripts/ci-utils/install.sh" -o "$f"; sh "$f" "$v")
+(
+  set -euo pipefail
+  tag=$(
+    curl -fsSL --proto '=https' --proto-redir '=https' \
+      https://api.github.com/repos/myflow-xyz/ci-images/releases/latest |
+      python3 -Ic 'import json, sys; print(json.load(sys.stdin)["tag_name"])'
+  )
+  if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    printf '%s\n' 'GitHub did not return a stable ci-images release tag.' >&2
+    exit 1
+  fi
+  installer=$(mktemp)
+  trap 'rm -f "$installer"' EXIT
+  curl -fsSL --proto '=https' --proto-redir '=https' \
+    "https://raw.githubusercontent.com/myflow-xyz/ci-images/$tag/scripts/ci-utils/install.sh" \
+    -o "$installer"
+  sh "$installer" "${tag#v}"
+)
 ```
 
-The bootstrap uses the runner's OS and CPU to select `linux_amd64`, `linux_arm64` or `darwin_arm64`. It downloads `ci-utils_<version>_SHA256SUMS` and the selected `.tar.gz` over HTTPS from the pinned GitHub release. It requires one matching SHA-256 entry and verifies the archive before extraction. Activation checks the embedded OS, architecture, version and source revision. Linux archives include a probe built from the release source for the selected CPU and activation checks its ELF machine type. The macOS archive contains the Bash and Python client for catalog and refresh.
+The bootstrap uses the runner's OS and CPU to select `linux_amd64`, `linux_arm64` or `darwin_arm64`. It downloads `ci-utils_<version>_SHA256SUMS` and the selected `.tar.gz` over HTTPS from the selected GitHub release. It requires one matching SHA-256 entry and verifies the archive before extraction. Activation checks the embedded OS, architecture, version and source revision. Linux archives include a probe built from the release source for the selected CPU and activation checks its ELF machine type. The macOS archive contains the Bash and Python client for catalog and refresh.
 
 ## Dependencies
 
@@ -20,7 +37,7 @@ The bootstrap uses the runner's OS and CPU to select `linux_amd64`, `linux_arm64
 
 Python 3.9 is both the source lower bound and the qualified minimum for this package. Linux qualification exercised Bash 5.0.3 with Python 3.9.23 and Bash 5.3.20 with Python 3.15.2. It also exercised rejection of Bash 4.4 and Python 3.8. The probe is a static Go binary. The release supplies the binary. The Python commands use the standard library.
 
-Preflight runs before installation writes. It checks the Docker CLI and Buildx versions and can run with the daemon stopped. For example, `requires Docker Buildx (detected: missing or unusable with a clean Docker configuration)` means the plugin could not report its version without personal Docker settings. Install the system-wide Docker Buildx CLI plugin on Linux and repeat the pinned command. The installed catalog and filesystem cache commands work offline. Image and Docker resource operations check the selected daemon when invoked.
+Preflight runs before installation writes. It checks the Docker CLI and Buildx versions and can run with the daemon stopped. For example, `requires Docker Buildx (detected: missing or unusable with a clean Docker configuration)` means the plugin could not report its version without personal Docker settings. Install the system-wide Docker Buildx CLI plugin on Linux and repeat the installation command. The installed catalog and filesystem cache commands work offline. Image and Docker resource operations check the selected daemon when invoked.
 
 ### Shipped runtime inventory
 
@@ -52,7 +69,7 @@ export PATH="$HOME/.local/bin:$PATH"
 | `/etc/ci-utils/host.json` and `cleanup.json` | Operator-owned host settings and cleanup policy. |
 | `/var/lib/ci-utils/gate` | Example persistent admission state. The actual directory comes from `host.json`. |
 
-Install success prints the version, architecture, source revision and prefix and exits 0. Usage and preflight failures exit 2. Download, extraction and filesystem errors return nonzero. A failed prerequisite, download or checksum leaves the active release usable. Repeat installation of the same archive reuses its release directory. To upgrade or select a previous verified native release, run its pinned bootstrap. Existing configuration, job records and reconciliation evidence survive activation.
+Install success prints the version, architecture, source revision and prefix and exits 0. Usage and preflight failures exit 2. Download, extraction and filesystem errors return nonzero. A failed prerequisite, download or checksum leaves the active release usable. Repeat installation of the same archive reuses its release directory. Run the command above again to upgrade to the latest stable release. To install a specific release, replace the `tag=$(...)` lookup with `tag=vX.Y.Z` using a published tag that includes the native archive for your runner. Existing configuration, job records and reconciliation evidence survive activation.
 
 Remove any `ci-upgrade-images` alias from your Bash startup file (such as `~/.bashrc` or `~/.bash_profile`). Clear the active alias in each existing shell. Verify that `type -a` lists the installed executable first.
 
