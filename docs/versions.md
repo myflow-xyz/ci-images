@@ -9,9 +9,9 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `Bash` | `5.3.20` |
 | `Git` | `2.56.1` |
 | `Git LFS` | `3.8.1` |
-| `GitHub CLI` | `2.106.1` |
+| `GitHub CLI` | `2.107.0` |
 | `CPython` | `3.15.3` |
-| `Docker CLI` | `29.10.1` |
+| `Docker CLI` | `29.10.2` |
 | `Docker Compose` | `5.8.1` |
 | `Docker Buildx` | `0.39.1` |
 | `actionlint` | `1.7.12` |
@@ -45,10 +45,10 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `gzip` | `1.13-1+deb13u1` |
 | `libacl1` | `2.4.0-1` |
 | `libblkid1` | `2.42.4-1` |
-| `libc-bin` | `2.43-8` |
-| `libc-gconv-modules-extra` | `2.43-8` |
-| `libc-l10n` | `2.43-8` |
-| `libc6` | `2.43-8` |
+| `libc-bin` | `2.43-9` |
+| `libc-gconv-modules-extra` | `2.43-9` |
+| `libc-l10n` | `2.43-9` |
+| `libc6` | `2.43-9` |
 | `libcurl3t64-gnutls` | `8.23.0-2` |
 | `libcurl4-gnutls` | `8.23.0-2` |
 | `libcurl4t64` | `8.23.0-2` |
@@ -70,7 +70,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libx11-6` | `2:1.8.14-1` |
 | `libx11-data` | `2:1.8.14-1` |
 | `libxrender1` | `1:0.9.13-1` |
-| `locales` | `2.43-8` |
+| `locales` | `2.43-9` |
 | `login` | `1:4.16.0-2+really2.42.4-1` |
 | `make` | `4.4.1-2` |
 | `media-types` | `13.0.0` |
@@ -118,8 +118,8 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `sqlc` | `1.31.1` |
 | `goose` | `3.30.2` |
 | `golangci-lint` | `2.16.0` |
-| `goimports` | `0.53.0` |
-| `govulncheck` | `1.10.0` |
+| `goimports` | `0.54.0` |
+| `govulncheck` | `1.11.0` |
 
 ## `ci-node`
 
@@ -127,7 +127,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `Node.js` | `26.15.0` |
 | `npm` | `12.2.3` |
-| `pnpm` | `12.28.0` |
+| `pnpm` | `12.29.0` |
 | `markdownlint-cli2` | `0.24.2` |
 | `@redocly/cli` | `2.89.0` |
 
@@ -182,10 +182,10 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `gpgsm` | `2.4.9-8` |
 | `libacl1` | `2.4.0-1` |
 | `libblkid1` | `2.42.4-1` |
-| `libc-bin` | `2.43-8` |
-| `libc-gconv-modules-extra` | `2.43-8` |
-| `libc-l10n` | `2.43-8` |
-| `libc6` | `2.43-8` |
+| `libc-bin` | `2.43-9` |
+| `libc-gconv-modules-extra` | `2.43-9` |
+| `libc-l10n` | `2.43-9` |
+| `libc6` | `2.43-9` |
 | `libgcrypt20` | `1.12.4-2` |
 | `libgpg-error0` | `1.61-5` |
 | `liblastlog2-2` | `2.42.4-1` |
@@ -200,7 +200,7 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `libudev1` | `262.2-1` |
 | `libuuid1` | `2.42.4-1` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
-| `locales` | `2.43-8` |
+| `locales` | `2.43-9` |
 | `login` | `1:4.16.0-2+really2.42.4-1` |
 | `mount` | `2.42.4-1` |
 | `ncurses-base` | `6.6+20260608-2` |
