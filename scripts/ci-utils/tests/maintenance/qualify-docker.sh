@@ -7,7 +7,7 @@ set -euo pipefail
 unset DOCKER_DEFAULT_PLATFORM
 
 repository_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
-dind_image=docker.io/library/docker:29.10.1-dind@sha256:637dfe00c0d4978768f4037864ecf8cb35f7a7ca6125f588fda21846f324141f
+dind_image=docker.io/library/docker:29.10.2-dind@sha256:ea4198646b458d9ba65d6d44df09d10552b16f0daf72d19444efbaa0f1c5728e
 image_store=${CI_UTILS_TEST_IMAGE_STORE:-containerd}
 case "$image_store" in
 containerd) snapshotter=true ;;
