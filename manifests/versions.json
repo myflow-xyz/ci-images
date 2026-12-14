@@ -11,7 +11,7 @@
   },
   "debian_snapshot": "20261209T151115Z",
   "debian_updates_snapshot": "20261113T210000Z",
-  "debian_additional_updates_snapshot": "20261211T203604Z",
+  "debian_additional_updates_snapshot": "20261214T144816Z",
   "upstream_images": {
     "dockerfile_frontend": {
       "reference": "docker.io/docker/dockerfile:1.29.0",
@@ -127,7 +127,7 @@
         "dependency_overrides": {
           "golang.org/x/crypto": "v0.61.0",
           "golang.org/x/net": "v0.65.0",
-          "github.com/klauspost/compress": "v1.20.5"
+          "github.com/klauspost/compress": "v1.21.0"
         }
       },
       "gitleaks": {
@@ -135,7 +135,7 @@
         "source": "https://github.com/gitleaks/gitleaks",
         "module": "github.com/zricethezav/gitleaks/v8",
         "dependency_overrides": {
-          "github.com/klauspost/compress": "v1.20.5",
+          "github.com/klauspost/compress": "v1.21.0",
           "github.com/nwaples/rardecode/v2": "v2.4.6",
           "github.com/ulikunitz/xz": "v0.5.18",
           "golang.org/x/crypto": "v0.61.0",
@@ -177,7 +177,7 @@
           "github.com/go-jose/go-jose/v4": "v4.1.9",
           "modernc.org/sqlite": "v1.64.0",
           "modernc.org/libc": "v1.82.14",
-          "github.com/klauspost/compress": "v1.20.5",
+          "github.com/klauspost/compress": "v1.21.0",
           "go.opentelemetry.io/otel/sdk": "v1.48.0",
           "github.com/moby/sys/user": "v0.5.1"
         }
@@ -232,10 +232,10 @@
         "module": "mvdan.cc/sh/v3/cmd/shfmt"
       },
       "yq": {
-        "version": "4.54.3",
+        "version": "4.55.1",
         "source": "https://github.com/mikefarah/yq",
         "module": "github.com/mikefarah/yq/v4",
-        "dependency_overrides": {
+        "embedded_dependencies": {
           "golang.org/x/net": "v0.65.0",
           "golang.org/x/text": "v0.45.0"
         }
@@ -259,7 +259,7 @@
         "module": "github.com/docker/compose/v5",
         "dependency_overrides": {
           "golang.org/x/net": "v0.65.0",
-          "github.com/klauspost/compress": "v1.20.5",
+          "github.com/klauspost/compress": "v1.21.0",
           "go.opentelemetry.io/otel/sdk": "v1.48.0"
         }
       },
@@ -277,11 +277,11 @@
         "version": "2.11.0-2",
         "assets": {
           "amd64": {
-            "url": "https://snapshot.debian.org/archive/debian/20261211T203604Z/pool/main/e/expat/libexpat1_2.11.0-2_amd64.deb",
+            "url": "https://snapshot.debian.org/archive/debian/20261214T144816Z/pool/main/e/expat/libexpat1_2.11.0-2_amd64.deb",
             "sha256": "38a953472710e64f578ae2ed11ad62dba82544ac702e758113f858ec4028fe74"
           },
           "arm64": {
-            "url": "https://snapshot.debian.org/archive/debian/20261211T203604Z/pool/main/e/expat/libexpat1_2.11.0-2_arm64.deb",
+            "url": "https://snapshot.debian.org/archive/debian/20261214T144816Z/pool/main/e/expat/libexpat1_2.11.0-2_arm64.deb",
             "sha256": "9b589e7def4d4d2ff44cf07cba1c0fd26b993945328b3e018e9a268313f79440"
           }
         }
@@ -309,7 +309,7 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "c88050384d9896ea6b263f188e97017e196cdd0476519e2697d1befcac376751"
+        "lockfile_sha256": "173223e089216bf0b86b3e60ac4fdd13245a4167197b86fd93b41e733735e908"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
@@ -330,7 +330,7 @@
           "modernc.org/libc": "v1.82.14",
           "modernc.org/sqlite": "v1.64.0",
           "github.com/andybalholm/brotli": "v1.3.0",
-          "github.com/klauspost/compress": "v1.20.5"
+          "github.com/klauspost/compress": "v1.21.0"
         }
       },
       "golangci_lint": {
@@ -371,16 +371,16 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "ce0ccb94dd2f28f3cb1b850f9a210ea853afd04505755fe40aec950f5f21b4ba",
+        "lockfile_sha256": "1fbc7475dc096e5de4a909413da79672ce60e517a084566a79eef4f24b75a957",
         "dependency_replacements": {
           "brace-expansion": "5.1.4",
           "http-cache-semantics": "4.3.0",
           "ip-address": "10.7.7",
           "postcss-selector-parser": "7.2.1",
-          "tar": "8.1.7",
+          "tar": "8.1.8",
           "undici": "6.29.2",
           "glob": "14.0.9",
-          "minimatch": "11.0.12",
+          "minimatch": "11.0.13",
           "path-scurry": "3.0.3",
           "@isaacs/nonrecursive-glob-match": "1.1.0",
           "lru-cache": "11.6.0"
@@ -389,7 +389,7 @@
       "markdownlint_cli2": {
         "version": "0.24.2",
         "lockfile": "images/node/markdownlint/package-lock.json",
-        "lockfile_sha256": "f612733eaa10d05b11ff45e88a29af8fb4b49854d67d3b43ed60c4ee612339a9",
+        "lockfile_sha256": "f81027a324e108c3ae5f08b9c68267615d873489ebdee41ae7dedb45c2ae416a",
         "dependency_overrides": {
           "smol-toml": "1.9.1",
           "katex": "0.19.1",
@@ -437,9 +437,9 @@
       }
     },
     "vite": {
-      "bundle_version": "37",
+      "bundle_version": "38",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "edff493502964c915c0d220fe5857f0fc1e1557fe7fb23e431cc566afbaff05f",
+      "lockfile_sha256": "3518dc20c0c9018a2b33fa010849eaa2260b235577342948139e3326343a7035",
       "typescript": "7.0.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/typescript-go",
@@ -452,10 +452,10 @@
         "compat_package": "6.0.2",
         "compiler": "6.0.3"
       },
-      "vite": "8.4.2",
+      "vite": "8.4.3",
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
-      "oxlint": "1.97.0",
+      "oxlint": "1.98.0",
       "oxlint_tsgolint": "7.0.2009",
       "oxlint_tsgolint_source": {
         "repository": "https://github.com/oxc-project/tsgolint",
@@ -464,7 +464,7 @@
           "golang.org/x/text": "v0.45.0"
         }
       },
-      "oxfmt": "0.82.0"
+      "oxfmt": "0.83.0"
     },
     "playwright": {
       "version": "1.65.2",
@@ -474,11 +474,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/playwright/debian-packages.amd64.lock",
-            "lockfile_sha256": "fe19da723c3282c381934a0a5baa99bc82fffc64e366aa57b8f4c7c1e933a262"
+            "lockfile_sha256": "c26fde07335ac21a23036866f5424b5e877132ea09e4cf4f6e6b79d7fff59eb3"
           },
           "arm64": {
             "lockfile": "images/playwright/debian-packages.arm64.lock",
-            "lockfile_sha256": "fe19da723c3282c381934a0a5baa99bc82fffc64e366aa57b8f4c7c1e933a262"
+            "lockfile_sha256": "c26fde07335ac21a23036866f5424b5e877132ea09e4cf4f6e6b79d7fff59eb3"
           }
         }
       }
@@ -499,11 +499,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/postgres/debian-packages.amd64.lock",
-            "lockfile_sha256": "3d69900306d0237cf0e11771483c47f9d6cc52944dc44fcab63c81a1c78c9dbf"
+            "lockfile_sha256": "7a53076b13b503a22b2edb14c206c8ce0c5edc4e56fefa928e27946911349d30"
           },
           "arm64": {
             "lockfile": "images/postgres/debian-packages.arm64.lock",
-            "lockfile_sha256": "3d69900306d0237cf0e11771483c47f9d6cc52944dc44fcab63c81a1c78c9dbf"
+            "lockfile_sha256": "7a53076b13b503a22b2edb14c206c8ce0c5edc4e56fefa928e27946911349d30"
           }
         }
       }
