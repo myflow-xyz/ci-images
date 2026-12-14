@@ -62,7 +62,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libngtcp2-crypto-ossl0` | `1.24.0-1` |
 | `libperl5.44` | `5.44.0-3` |
 | `libsmartcols1` | `2.42.4-1` |
-| `libsqlite3-0` | `3.54.1-2` |
+| `libsqlite3-0` | `3.55.0-1` |
 | `libsystemd0` | `262.2-1` |
 | `libtinfo6` | `6.6+20260608-2` |
 | `libudev1` | `262.2-1` |
@@ -129,7 +129,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `npm` | `12.2.3` |
 | `pnpm` | `12.29.0` |
 | `markdownlint-cli2` | `0.24.2` |
-| `@redocly/cli` | `2.89.0` |
+| `@redocly/cli` | `2.92.0` |
 
 ## `ci-vite`
 
@@ -193,7 +193,7 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `libncursesw6` | `6.6+20260608-2` |
 | `libperl5.44` | `5.44.0-3` |
 | `libsmartcols1` | `2.42.4-1` |
-| `libsqlite3-0` | `3.54.1-2` |
+| `libsqlite3-0` | `3.55.0-1` |
 | `libsystemd0` | `262.2-1` |
 | `libtext-charwidth-perl` | `0.04-12+b2` |
 | `libtinfo6` | `6.6+20260608-2` |

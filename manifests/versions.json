@@ -85,11 +85,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/base/debian-packages.amd64.lock",
-            "lockfile_sha256": "1b44fc1e6bd1907e20c11d394630dfd929162c215b85beab0b07e1b4316ec6ef"
+            "lockfile_sha256": "c026b92a56fc53df374944850c9759baf06f04e2d862f626799fc6a13d276e99"
           },
           "arm64": {
             "lockfile": "images/base/debian-packages.arm64.lock",
-            "lockfile_sha256": "bf7b20995dfc640f160d1ff6d59f95ce8cc1b830d8dccb563d8d205034900b78"
+            "lockfile_sha256": "438f05ca9ea75d4cbe8fcb68a8f938ce01db8ffba5561f862c3bc20f419a6018"
           }
         }
       },
@@ -405,9 +405,9 @@
           }
         }
       },
-      "bundle_version": "28",
+      "bundle_version": "29",
       "lockfile": "images/node/npm/package-lock.json",
-      "lockfile_sha256": "b037954b3e15dff2dbbde4728e918466bbd3adc7661eedf55c09cad409a5c56a",
+      "lockfile_sha256": "c7d9cd36b351961784493a52ab245d418c196fea5914ac13d5618031c2919a27",
       "pnpm": {
         "version": "12.29.0",
         "store_version": "11",
@@ -423,7 +423,7 @@
           }
         }
       },
-      "redocly": "2.89.0",
+      "redocly": "2.92.0",
       "source": "https://nodejs.org/dist/",
       "assets": {
         "amd64": {
@@ -499,11 +499,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/postgres/debian-packages.amd64.lock",
-            "lockfile_sha256": "7a53076b13b503a22b2edb14c206c8ce0c5edc4e56fefa928e27946911349d30"
+            "lockfile_sha256": "17b7c0de3bae78e875e17ca5f7cb743a420a66a03c203353d3e5450cf4ce2940"
           },
           "arm64": {
             "lockfile": "images/postgres/debian-packages.arm64.lock",
-            "lockfile_sha256": "7a53076b13b503a22b2edb14c206c8ce0c5edc4e56fefa928e27946911349d30"
+            "lockfile_sha256": "17b7c0de3bae78e875e17ca5f7cb743a420a66a03c203353d3e5450cf4ce2940"
           }
         }
       }
