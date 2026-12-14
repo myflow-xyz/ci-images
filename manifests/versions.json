@@ -309,7 +309,7 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "173223e089216bf0b86b3e60ac4fdd13245a4167197b86fd93b41e733735e908"
+        "lockfile_sha256": "7744e789db60728eeb7ff1e3827e71dc6e982b707264a3e597b21d1b9f74050f"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
