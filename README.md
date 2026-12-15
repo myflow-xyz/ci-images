@@ -53,19 +53,36 @@ Browse [the documentation index](docs/index.md) for detailed image contracts. Us
 
 ## Upgrade runner images
 
-Install ci-utils once on a Linux amd64, Linux arm64 or Apple Silicon macOS runner. Choose a release with native ci-utils archives. The pinned example uses `0.0.31`. [Installation and prerequisites](scripts/ci-utils/docs/installation/install.md)
+Install or update ci-utils from the latest stable GitHub release on a Linux amd64, Linux arm64, or Apple Silicon macOS runner. The bootstrap and archives come from the same release tag. [Installation prerequisites](scripts/ci-utils/docs/installation/install.md#dependencies)
 
 ```bash
-(set -eu; v=0.0.31; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -fsSL --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/myflow-xyz/ci-images/v$v/scripts/ci-utils/install.sh" -o "$f"; sh "$f" "$v")
+(
+  set -euo pipefail
+  tag=$(
+    curl -fsSL --proto '=https' --proto-redir '=https' \
+      https://api.github.com/repos/myflow-xyz/ci-images/releases/latest |
+      python3 -Ic 'import json, sys; print(json.load(sys.stdin)["tag_name"])'
+  )
+  if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    printf '%s\n' 'GitHub did not return a stable ci-images release tag.' >&2
+    exit 1
+  fi
+  installer=$(mktemp)
+  trap 'rm -f "$installer"' EXIT
+  curl -fsSL --proto '=https' --proto-redir '=https' \
+    "https://raw.githubusercontent.com/myflow-xyz/ci-images/$tag/scripts/ci-utils/install.sh" \
+    -o "$installer"
+  sh "$installer" "${tag#v}"
+)
 ```
 
-For a per-user install, add `~/.local/bin` to your `PATH` if needed. Then run the installed command directly.
+For a per-user install, add `~/.local/bin` to your `PATH` if needed. Before pruning, pause new jobs and wait for all running jobs on the selected Docker daemon to finish.
 
 ```bash
-ci-upgrade-images
+ci-upgrade-images --prune-old-versions
 ```
 
-This refreshes cached MyFlow images on the local Linux Docker daemon and keeps older tags. Use `--endpoint` if the daemon has a different Unix socket. [Refresh options](scripts/ci-utils/docs/images/ci-upgrade-images.md) · [Command catalog](scripts/ci-utils/README.md)
+This refreshes cached MyFlow images and removes eligible older tags after verifying the refresh. Omit `--prune-old-versions` to keep older tags. Use `--endpoint` if the daemon has a different Unix socket. [Refresh options](scripts/ci-utils/docs/images/ci-upgrade-images.md) · [Command catalog](scripts/ci-utils/README.md)
 
 ## Local image verification
 

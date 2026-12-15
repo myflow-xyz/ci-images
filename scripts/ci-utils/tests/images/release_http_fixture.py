@@ -21,6 +21,11 @@ class ReleaseServer:
         if bundle_version:
             project = "/myflow-xyz/ci-images"
             tag = "v" + bundle_version
+            routes[f"/repos{project}/releases/latest"] = (
+                "application/json",
+                json.dumps({"tag_name": tag}).encode(),
+                None,
+            )
             installer = Path("/workspace/scripts/ci-utils/install.sh")
             routes[f"{project}/{tag}/scripts/ci-utils/install.sh"] = (
                 "text/plain",

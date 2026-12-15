@@ -107,7 +107,7 @@ class NativeDocker(unittest.TestCase):
     def save(self):
         self.config.write_text(json.dumps(self.policy))
 
-    def test_operator_bootstrap_downloads_the_pinned_release(self):
+    def test_operator_bootstrap_downloads_the_latest_release(self):
         guide = Path("/workspace/scripts/ci-utils/docs/installation/install.md").read_text()
         example = guide.split("```bash\n", 1)[1].split("\n```", 1)[0]
         readme_install, _ = readme_quickstart()
@@ -115,7 +115,7 @@ class NativeDocker(unittest.TestCase):
         with ReleaseServer(version):
             for bootstrap in (readme_install, example):
                 output = command(
-                    ["bash", "-ec", bootstrap.replace("v=0.0.31;", f"v={version};")],
+                    ["bash", "-ec", bootstrap],
                     env={**os.environ, "CURL_CA_BUNDLE": "/fixture-tls/ca.crt"},
                 )
                 self.assertIn(f"Installed ci-utils {version}", output)
@@ -146,8 +146,11 @@ class NativeDocker(unittest.TestCase):
                     (image["Os"], image["Architecture"], image["Id"]),
                     ("linux", arch, pulled["image_id"]),
                 )
+            self.assertEqual(docker("image", "ls", "--quiet", old), "")
+
+            seed(old)
             registry.mismatch()
-            result = events([*args, "--prune-old-versions"], expected=5)
+            result = events(args, expected=5)
             self.assertIn(
                 "does not match",
                 next(e["message"] for e in result if e["event"] == "error"),

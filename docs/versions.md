@@ -23,7 +23,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `shellspec` | `0.28.1` |
 | `shfmt` | `3.15.0` |
 | `Trivy` | `0.77.0` |
-| `yq` | `4.54.3` |
+| `yq` | `4.55.1` |
 
 ### Direct Debian packages
 
@@ -62,7 +62,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libngtcp2-crypto-ossl0` | `1.24.0-1` |
 | `libperl5.44` | `5.44.0-3` |
 | `libsmartcols1` | `2.42.4-1` |
-| `libsqlite3-0` | `3.54.1-2` |
+| `libsqlite3-0` | `3.55.0-1` |
 | `libsystemd0` | `262.2-1` |
 | `libtinfo6` | `6.6+20260608-2` |
 | `libudev1` | `262.2-1` |
@@ -129,7 +129,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `npm` | `12.2.3` |
 | `pnpm` | `12.29.0` |
 | `markdownlint-cli2` | `0.24.2` |
-| `@redocly/cli` | `2.89.0` |
+| `@redocly/cli` | `2.92.0` |
 
 ## `ci-vite`
 
@@ -138,12 +138,12 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `@typescript/native` | `7.0.2` |
 | `TypeScript compatibility package` | `6.0.2` |
 | `TypeScript legacy compiler` | `6.0.3` |
-| `vite` | `8.4.2` |
+| `vite` | `8.4.3` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
-| `oxlint` | `1.97.0` |
+| `oxlint` | `1.98.0` |
 | `oxlint-tsgolint` | `7.0.2009` |
-| `oxfmt` | `0.82.0` |
+| `oxfmt` | `0.83.0` |
 
 ## `ci-playwright`
 
@@ -153,7 +153,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Package | Version |
 | --- | --- |
-| `libcups2t64` | `2.4.20-3` |
+| `libcups2t64` | `2.4.21-1` |
 | `libx11-xcb1` | `2:1.8.14-1` |
 | `libxi6` | `2:1.8.4-1` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
@@ -173,27 +173,27 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | Package | Version |
 | --- | --- |
 | `bsdutils` | `1:2.42.4-1` |
-| `dirmngr` | `2.4.9-8` |
-| `gnupg` | `2.4.9-8` |
-| `gnupg-l10n` | `2.4.9-8` |
-| `gpg` | `2.4.9-8` |
-| `gpg-agent` | `2.4.9-8` |
-| `gpgconf` | `2.4.9-8` |
-| `gpgsm` | `2.4.9-8` |
+| `dirmngr` | `2.4.9-9` |
+| `gnupg` | `2.4.9-9` |
+| `gnupg-l10n` | `2.4.9-9` |
+| `gpg` | `2.4.9-9` |
+| `gpg-agent` | `2.4.9-9` |
+| `gpgconf` | `2.4.9-9` |
+| `gpgsm` | `2.4.9-9` |
 | `libacl1` | `2.4.0-1` |
 | `libblkid1` | `2.42.4-1` |
 | `libc-bin` | `2.43-9` |
 | `libc-gconv-modules-extra` | `2.43-9` |
 | `libc-l10n` | `2.43-9` |
 | `libc6` | `2.43-9` |
-| `libgcrypt20` | `1.12.4-2` |
-| `libgpg-error0` | `1.61-5` |
+| `libgcrypt20` | `1.12.5-2` |
+| `libgpg-error0` | `1.62-2` |
 | `liblastlog2-2` | `2.42.4-1` |
 | `libmount1` | `2.42.4-1` |
 | `libncursesw6` | `6.6+20260608-2` |
 | `libperl5.44` | `5.44.0-3` |
 | `libsmartcols1` | `2.42.4-1` |
-| `libsqlite3-0` | `3.54.1-2` |
+| `libsqlite3-0` | `3.55.0-1` |
 | `libsystemd0` | `262.2-1` |
 | `libtext-charwidth-perl` | `0.04-12+b2` |
 | `libtinfo6` | `6.6+20260608-2` |

@@ -103,9 +103,9 @@ if [[ $target == all || $target == base ]]; then
 		"EXPECTED_TRIVY_GRPC_VERSION=$(json '.tools.base.trivy.dependency_overrides["google.golang.org/grpc"]')" \
 		--env "EXPECTED_YQ_VERSION=$(json '.tools.base.yq.version')" \
 		--env \
-		"EXPECTED_YQ_X_NET_VERSION=$(json '.tools.base.yq.dependency_overrides["golang.org/x/net"]')" \
+		"EXPECTED_YQ_X_NET_VERSION=$(json '.tools.base.yq.embedded_dependencies["golang.org/x/net"]')" \
 		--env \
-		"EXPECTED_YQ_X_TEXT_VERSION=$(json '.tools.base.yq.dependency_overrides["golang.org/x/text"]')"
+		"EXPECTED_YQ_X_TEXT_VERSION=$(json '.tools.base.yq.embedded_dependencies["golang.org/x/text"]')"
 	smoke_script \
 		ci-base:test \
 		base-git \
