@@ -317,7 +317,7 @@ for target in "${names[@]/%/-amd64}" "${names[@]/%/-arm64}"; do
 			"TRIVY_X_NET_VERSION=$(jq -r '.tools.base.trivy.dependency_overrides["golang.org/x/net"]' "$manifest")" \
 			"TRIVY_MOBY_USER_VERSION=$(jq -r '.tools.base.trivy.dependency_overrides["github.com/moby/sys/user"]' "$manifest")" \
 			"GITLEAKS_COMPRESS_VERSION=$(jq -r '.tools.base.gitleaks.dependency_overrides["github.com/klauspost/compress"]' "$manifest")" \
-			"YQ_X_NET_VERSION=$(jq -r '.tools.base.yq.dependency_overrides["golang.org/x/net"]' "$manifest")" \
+			"YQ_VERSION=$(jq -r '.tools.base.yq.version' "$manifest")" \
 			"DOCKER_VERSION=$(jq -r '.tools.base.docker.version' "$manifest")" \
 			"DOCKER_COMMIT=$(jq -r '.tools.base.docker.commit' "$manifest")" \
 			"COMPOSE_VERSION=$(jq -r '.tools.base.compose.version' "$manifest")" \

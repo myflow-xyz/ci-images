@@ -265,8 +265,6 @@ ARG TRIVY_MODERNC_SQLITE_VERSION
 ARG TRIVY_OTEL_SDK_VERSION
 ARG TRIVY_GO_JOSE_VERSION
 ARG YQ_VERSION
-ARG YQ_X_NET_VERSION
-ARG YQ_X_TEXT_VERSION
 
 USER root
 
@@ -495,9 +493,7 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
     build_tool \
       yq \
       github.com/mikefarah/yq/v4 \
-      "v${YQ_VERSION}" \
-      "golang.org/x/text@${YQ_X_TEXT_VERSION}" \
-      "golang.org/x/net@${YQ_X_NET_VERSION}"
+      "v${YQ_VERSION}"
 
 RUN set -eu; \
     case "${TARGETARCH}" in \

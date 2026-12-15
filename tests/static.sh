@@ -323,7 +323,7 @@ jq --exit-status '
     .tools.base.git_lfs.dependency_overrides[],
     .tools.base.gitleaks.dependency_overrides[],
     .tools.base.trivy.dependency_overrides[],
-    .tools.base.yq.dependency_overrides[],
+    .tools.base.yq.embedded_dependencies[],
     .tools.go.golangci_lint.dependency_overrides[],
     .tools.go.sqlc.dependency_overrides[],
     .tools.go.goose.dependency_overrides[],

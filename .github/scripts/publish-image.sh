@@ -330,11 +330,7 @@ base)
 		"TRIVY_GRPC_VERSION=$(json '.tools.base.trivy.dependency_overrides["google.golang.org/grpc"]')" \
 		--build-arg \
 		"TRIVY_OTEL_SDK_VERSION=$(json '.tools.base.trivy.dependency_overrides["go.opentelemetry.io/otel/sdk"]')" \
-		--build-arg "YQ_VERSION=$(json '.tools.base.yq.version')" \
-		--build-arg \
-		"YQ_X_NET_VERSION=$(json '.tools.base.yq.dependency_overrides["golang.org/x/net"]')" \
-		--build-arg \
-		"YQ_X_TEXT_VERSION=$(json '.tools.base.yq.dependency_overrides["golang.org/x/text"]')"
+		--build-arg "YQ_VERSION=$(json '.tools.base.yq.version')"
 	;;
 go)
 	publish_image \
