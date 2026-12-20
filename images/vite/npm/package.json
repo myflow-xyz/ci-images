@@ -5,13 +5,13 @@
   "description": "Locked Vite ecosystem tools for MyFlow CI images",
   "license": "AGPL-3.0-only",
   "dependencies": {
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@typescript/native": "npm:typescript@7.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint-tsgolint": "7.1.2000",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vite": "8.4.3",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   }
 }
