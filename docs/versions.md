@@ -35,7 +35,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `bsdutils` | `1:2.42.4-1` |
 | `ca-certificates` | `20250419+deb13u1` |
 | `coreutils` | `9.7-3` |
-| `curl` | `8.23.0-2` |
+| `curl` | `8.24.0-1` |
 | `dash` | `0.5.12-12` |
 | `diffutils` | `1:3.10-4` |
 | `findutils` | `4.10.0-3` |
@@ -49,9 +49,9 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libc-gconv-modules-extra` | `2.44-6` |
 | `libc-l10n` | `2.44-6` |
 | `libc6` | `2.44-6` |
-| `libcurl3t64-gnutls` | `8.23.0-2` |
-| `libcurl4-gnutls` | `8.23.0-2` |
-| `libcurl4t64` | `8.23.0-2` |
+| `libcurl3t64-gnutls` | `8.24.0-1` |
+| `libcurl4-gnutls` | `8.24.0-1` |
+| `libcurl4t64` | `8.24.0-1` |
 | `libexpat1` | `2.11.0-2` |
 | `liblastlog2-2` | `2.42.4-1` |
 | `libmount1` | `2.42.4-1` |
@@ -113,7 +113,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `Go` | `1.27.5` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
-| `linux-libc-dev` | `7.3.9-1` |
+| `linux-libc-dev` | `7.3.10-1` |
 | `Hurl` | `8.1.0` |
 | `sqlc` | `1.31.1` |
 | `goose` | `3.30.2` |
@@ -125,9 +125,9 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Component | Version |
 | --- | --- |
-| `Node.js` | `26.15.0` |
+| `Node.js` | `26.15.1` |
 | `npm` | `12.2.3` |
-| `pnpm` | `12.29.0` |
+| `pnpm` | `12.30.1` |
 | `markdownlint-cli2` | `0.25.0` |
 | `@redocly/cli` | `2.97.0` |
 
@@ -149,7 +149,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Component | Version |
 | --- | --- |
-| `@playwright/test` | `1.65.2` |
+| `@playwright/test` | `1.66.1` |
 
 | Package | Version |
 | --- | --- |
