@@ -9,15 +9,15 @@ The initial image contract includes:
 - Node.js 26.15.0 from a checksum-pinned official Linux binary archive;
 - npm and npx 12.2.3 from a hash-verified release artifact;
 - pnpm 12.29.0 from a checksum-pinned official Linux binary archive;
-- `markdownlint-cli2` 0.24.2;
-- Redocly CLI 2.92.0 for OpenAPI validation;
+- `markdownlint-cli2` 0.25.0;
+- Redocly CLI 2.97.0 for OpenAPI validation;
 - explicit npm and pnpm cache paths.
 
 Node and pnpm use the official glibc binaries for the target architecture. Image builds verify their SHA-256 hashes and install them without compiling either tool. Node retains the upstream runtime features and bundled libraries, including full ICU and Temporal support.
 
 The npm release artifact is hash-verified, and its reviewed bundled dependency replacements are installed from a committed lockfile. They include `undici` 6.x, `postcss-selector-parser`, and the approved `glob` 14 / `minimatch` 11 security updates. The `http-cache-semantics` replacement uses the current compatible 4.3.0 release. Its remaining advisory scenario is recorded in the [stable toolchain qualification][security]. The Markdown tool lockfile overrides `smol-toml`, KaTeX, and `markdown-it` with their reviewed fixed releases. Other Node tool dependency trees are installed from committed lockfiles into immutable versioned directories. Stable command links are exposed through `/opt/ci-tools/bin`.
 
-npm 12.2.3 uses the locked `tar` 8.1.8 package. The image build applies a [version-specific patch](../../images/node/npm-runtime/npm-12.2.3-tar-8.patch) to npm, pacote, libnpmdiff, and node-gyp so they can read and write archives with tar 8. The patch records the source revisions and requires no manual compilation. Remove it when a published npm release supports tar 8 and passes the archive smoke test. [Upstream migration](https://github.com/npm/cli/issues/10404)
+npm 12.2.3 uses the locked `tar` 8.1.10 package. The image build applies a [version-specific patch](../../images/node/npm-runtime/npm-12.2.3-tar-8.patch) to npm, pacote, libnpmdiff, and node-gyp so they can read and write archives with tar 8. The patch records the source revisions and requires no manual compilation. Remove it when a published npm release supports tar 8 and passes the archive smoke test. [Upstream migration](https://github.com/npm/cli/issues/10404)
 
 The pnpm release archive includes its native-addon build helpers beside the executable. The image exposes pnpm and pnpx through the image-managed command links. The manifest records the upstream binary URL and checksum for each supported architecture.
 

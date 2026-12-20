@@ -9,7 +9,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `Bash` | `5.3.20` |
 | `Git` | `2.56.1` |
 | `Git LFS` | `3.8.1` |
-| `GitHub CLI` | `2.107.0` |
+| `GitHub CLI` | `2.108.0` |
 | `CPython` | `3.15.3` |
 | `Docker CLI` | `29.10.2` |
 | `Docker Compose` | `5.8.1` |
@@ -17,7 +17,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `actionlint` | `1.7.12` |
 | `gitleaks` | `8.30.1` |
 | `jq` | `1.8.2` |
-| `osv-scanner` | `2.7.1` |
+| `osv-scanner` | `2.8.0` |
 | `ripgrep` | `16.0.0` |
 | `ShellCheck` | `0.12.0` |
 | `shellspec` | `0.28.1` |
@@ -45,10 +45,10 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `gzip` | `1.13-1+deb13u1` |
 | `libacl1` | `2.4.0-1` |
 | `libblkid1` | `2.42.4-1` |
-| `libc-bin` | `2.43-9` |
-| `libc-gconv-modules-extra` | `2.43-9` |
-| `libc-l10n` | `2.43-9` |
-| `libc6` | `2.43-9` |
+| `libc-bin` | `2.44-6` |
+| `libc-gconv-modules-extra` | `2.44-6` |
+| `libc-l10n` | `2.44-6` |
+| `libc6` | `2.44-6` |
 | `libcurl3t64-gnutls` | `8.23.0-2` |
 | `libcurl4-gnutls` | `8.23.0-2` |
 | `libcurl4t64` | `8.23.0-2` |
@@ -63,14 +63,14 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libperl5.44` | `5.44.0-3` |
 | `libsmartcols1` | `2.42.4-1` |
 | `libsqlite3-0` | `3.55.0-1` |
-| `libsystemd0` | `262.2-1` |
+| `libsystemd0` | `263-1` |
 | `libtinfo6` | `6.6+20260608-2` |
-| `libudev1` | `262.2-1` |
+| `libudev1` | `263-1` |
 | `libuuid1` | `2.42.4-1` |
 | `libx11-6` | `2:1.8.14-1` |
 | `libx11-data` | `2:1.8.14-1` |
 | `libxrender1` | `1:0.9.13-1` |
-| `locales` | `2.43-9` |
+| `locales` | `2.44-6` |
 | `login` | `1:4.16.0-2+really2.42.4-1` |
 | `make` | `4.4.1-2` |
 | `media-types` | `13.0.0` |
@@ -113,7 +113,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `Go` | `1.27.5` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
-| `linux-libc-dev` | `7.3.8-1` |
+| `linux-libc-dev` | `7.3.9-1` |
 | `Hurl` | `8.1.0` |
 | `sqlc` | `1.31.1` |
 | `goose` | `3.30.2` |
@@ -128,21 +128,21 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `Node.js` | `26.15.0` |
 | `npm` | `12.2.3` |
 | `pnpm` | `12.29.0` |
-| `markdownlint-cli2` | `0.24.2` |
-| `@redocly/cli` | `2.92.0` |
+| `markdownlint-cli2` | `0.25.0` |
+| `@redocly/cli` | `2.97.0` |
 
 ## `ci-vite`
 
 | Component | Version |
 | --- | --- |
-| `@typescript/native` | `7.0.2` |
+| `@typescript/native` | `7.1.2` |
 | `TypeScript compatibility package` | `6.0.2` |
 | `TypeScript legacy compiler` | `6.0.3` |
-| `vite` | `8.4.3` |
+| `vite` | `8.4.4` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
 | `oxlint` | `1.98.0` |
-| `oxlint-tsgolint` | `7.0.2009` |
+| `oxlint-tsgolint` | `7.1.2000` |
 | `oxfmt` | `0.83.0` |
 
 ## `ci-playwright`
@@ -153,7 +153,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Package | Version |
 | --- | --- |
-| `libcups2t64` | `2.4.21-1` |
+| `libcups2t64` | `2.4.21-2` |
 | `libx11-xcb1` | `2:1.8.14-1` |
 | `libxi6` | `2:1.8.4-1` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
@@ -182,10 +182,10 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `gpgsm` | `2.4.9-9` |
 | `libacl1` | `2.4.0-1` |
 | `libblkid1` | `2.42.4-1` |
-| `libc-bin` | `2.43-9` |
-| `libc-gconv-modules-extra` | `2.43-9` |
-| `libc-l10n` | `2.43-9` |
-| `libc6` | `2.43-9` |
+| `libc-bin` | `2.44-6` |
+| `libc-gconv-modules-extra` | `2.44-6` |
+| `libc-l10n` | `2.44-6` |
+| `libc6` | `2.44-6` |
 | `libgcrypt20` | `1.12.5-2` |
 | `libgpg-error0` | `1.62-2` |
 | `liblastlog2-2` | `2.42.4-1` |
@@ -194,13 +194,13 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `libperl5.44` | `5.44.0-3` |
 | `libsmartcols1` | `2.42.4-1` |
 | `libsqlite3-0` | `3.55.0-1` |
-| `libsystemd0` | `262.2-1` |
+| `libsystemd0` | `263-1` |
 | `libtext-charwidth-perl` | `0.04-12+b2` |
 | `libtinfo6` | `6.6+20260608-2` |
-| `libudev1` | `262.2-1` |
+| `libudev1` | `263-1` |
 | `libuuid1` | `2.42.4-1` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
-| `locales` | `2.43-9` |
+| `locales` | `2.44-6` |
 | `login` | `1:4.16.0-2+really2.42.4-1` |
 | `mount` | `2.42.4-1` |
 | `ncurses-base` | `6.6+20260608-2` |
