@@ -40,17 +40,17 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
     --mount=type=cache,target=/var/cache/go/build,sharing=locked \
     set -eu; \
     install -d /out; \
-    git init /var/tmp/typescript-go; \
-    git -C /var/tmp/typescript-go remote add origin \
+    git init /var/tmp/typescript; \
+    git -C /var/tmp/typescript remote add origin \
       "${TYPESCRIPT_GO_SOURCE}"; \
-    git -C /var/tmp/typescript-go fetch \
+    git -C /var/tmp/typescript fetch \
       --depth 1 \
       origin \
       "${TYPESCRIPT_GO_COMMIT}"; \
-    git -C /var/tmp/typescript-go checkout --detach FETCH_HEAD; \
-    test "$(git -C /var/tmp/typescript-go rev-parse HEAD)" \
+    git -C /var/tmp/typescript checkout --detach FETCH_HEAD; \
+    test "$(git -C /var/tmp/typescript rev-parse HEAD)" \
       = "${TYPESCRIPT_GO_COMMIT}"; \
-    cd /var/tmp/typescript-go; \
+    cd /var/tmp/typescript/tsc; \
     export \
       GOCACHE=/var/cache/go/build \
       GOMODCACHE=/var/cache/go/mod \
@@ -63,7 +63,7 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
       -buildvcs=false \
       -trimpath \
       -o /out/tsc \
-      ./cmd/tsgo; \
+      ./cmd/tsc; \
     cd /; \
     git init /var/tmp/tsgolint; \
     git -C /var/tmp/tsgolint remote add origin "${OXLINT_TSGOLINT_SOURCE}"; \
@@ -75,12 +75,12 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
     git -C /var/tmp/tsgolint submodule update --init --depth 1; \
     test "$(git -C /var/tmp/tsgolint rev-parse HEAD)" \
       = "${OXLINT_TSGOLINT_COMMIT}"; \
-    test "$(git -C /var/tmp/tsgolint/typescript-go rev-parse HEAD)" \
+    test "$(git -C /var/tmp/tsgolint/typescript rev-parse HEAD)" \
       = "${TYPESCRIPT_GO_COMMIT}"; \
-    git -C /var/tmp/tsgolint/typescript-go apply \
+    git -C /var/tmp/tsgolint/typescript apply \
       /var/tmp/tsgolint/patches/*.patch; \
     install -d /var/tmp/tsgolint/internal/collections; \
-    find /var/tmp/tsgolint/typescript-go/internal/collections \
+    find /var/tmp/tsgolint/typescript/tsc/internal/collections \
       -type f \
       ! -name '*_test.go' \
       -exec cp {} /var/tmp/tsgolint/internal/collections/ \;; \
