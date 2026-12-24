@@ -102,9 +102,12 @@ build_base() {
 		--build-arg "BUILDX_VERSION=$(json '.tools.base.buildx.version')" \
 		--build-arg "BUILDX_MODULE_SUM=$(json '.tools.base.buildx.module_sum')" \
 		--build-arg "BUILDX_COMMIT=$(json '.tools.base.buildx.commit')" \
+		--build-arg "BUILDX_CONTAINERD_VERSION=$(json '.tools.base.buildx.dependency_overrides["github.com/containerd/containerd/v2"]')" \
 		--build-arg "BUILDX_GO_ARCHIVE_VERSION=$(json '.tools.base.buildx.dependency_overrides["github.com/moby/go-archive"]')" \
 		--build-arg "BUILDX_X_NET_VERSION=$(json '.tools.base.buildx.dependency_overrides["golang.org/x/net"]')" \
 		--build-arg "COMPOSE_VERSION=$(json '.tools.base.compose.version')" \
+		--build-arg \
+		"COMPOSE_CONTAINERD_VERSION=$(json '.tools.base.compose.dependency_overrides["github.com/containerd/containerd/v2"]')" \
 		--build-arg \
 		"COMPOSE_COMPRESS_VERSION=$(json '.tools.base.compose.dependency_overrides["github.com/klauspost/compress"]')" \
 		--build-arg \
@@ -197,6 +200,8 @@ build_base() {
 		"SHELLCHECK_SHA256_ARM64=$(json '.tools.base.shellcheck.assets.arm64.sha256')" \
 		--build-arg "SHFMT_VERSION=$(json '.tools.base.shfmt.version')" \
 		--build-arg "TRIVY_VERSION=$(json '.tools.base.trivy.version')" \
+		--build-arg \
+		"TRIVY_CONTAINERD_VERSION=$(json '.tools.base.trivy.dependency_overrides["github.com/containerd/containerd/v2"]')" \
 		--build-arg \
 		"TRIVY_MOBY_USER_VERSION=$(json '.tools.base.trivy.dependency_overrides["github.com/moby/sys/user"]')" \
 		--build-arg \

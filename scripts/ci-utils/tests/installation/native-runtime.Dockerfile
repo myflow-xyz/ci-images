@@ -19,7 +19,7 @@ COPY --from=cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/
 RUN ldconfig && bash --version && /opt/below/bin/bash --version && /opt/below/bin/python3 --version
 
 # Both qualification controllers can be built without private registry access.
-FROM python:3.13-trixie@sha256:f25cbd3f7c73c28bdcab476c93c93a2ec90970a8f5b8a7810533654207822390 AS current
+FROM python:3.13-trixie@sha256:c755b9da2bbf247d2ee0b9ea65436657f28b6e16fe086a8f5a3db99eea1d46de AS current
 COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=cli /usr/local/libexec/docker/cli-plugins/ /usr/local/libexec/docker/cli-plugins/
 ADD --checksum=sha256:400d835466429a5fe6c77a62775a9173729d61dd43e05dfa893e8cf6cb511783 https://github.com/shellspec/shellspec/archive/refs/tags/0.28.1.tar.gz /tmp/shellspec.tar.gz

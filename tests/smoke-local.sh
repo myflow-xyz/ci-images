@@ -41,9 +41,13 @@ if [[ $target == all || $target == base ]]; then
 		--env "EXPECTED_CI_GID=$(json '.ci_user.gid')" \
 		--env "EXPECTED_TOOLCHAIN_GO_VERSION=$(json '.tools.go.runtime')" \
 		--env \
+		"EXPECTED_BUILDX_CONTAINERD_VERSION=$(json '.tools.base.buildx.dependency_overrides["github.com/containerd/containerd/v2"]')" \
+		--env \
 		"EXPECTED_BUILDX_GO_ARCHIVE_VERSION=$(json '.tools.base.buildx.dependency_overrides["github.com/moby/go-archive"]')" \
 		--env \
 		"EXPECTED_BUILDX_X_NET_VERSION=$(json '.tools.base.buildx.dependency_overrides["golang.org/x/net"]')" \
+		--env \
+		"EXPECTED_COMPOSE_CONTAINERD_VERSION=$(json '.tools.base.compose.dependency_overrides["github.com/containerd/containerd/v2"]')" \
 		--env \
 		"EXPECTED_COMPOSE_OTEL_SDK_VERSION=$(json '.tools.base.compose.dependency_overrides["go.opentelemetry.io/otel/sdk"]')" \
 		--env \
@@ -91,6 +95,8 @@ if [[ $target == all || $target == base ]]; then
 		"EXPECTED_SHELLCHECK_VERSION=$(json '.tools.base.shellcheck.version')" \
 		--env "EXPECTED_SHFMT_VERSION=$(json '.tools.base.shfmt.version')" \
 		--env "EXPECTED_TRIVY_VERSION=$(json '.tools.base.trivy.version')" \
+		--env \
+		"EXPECTED_TRIVY_CONTAINERD_VERSION=$(json '.tools.base.trivy.dependency_overrides["github.com/containerd/containerd/v2"]')" \
 		--env \
 		"EXPECTED_TRIVY_MOBY_USER_VERSION=$(json '.tools.base.trivy.dependency_overrides["github.com/moby/sys/user"]')" \
 		--env \
