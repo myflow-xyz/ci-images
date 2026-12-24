@@ -374,30 +374,30 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "6438c684ff9fbf22b8980fa8cc736747e5bbda71d0691787067347b1cf85bf1f",
+        "lockfile_sha256": "307358f9dcb446cc39db16beefca57098bb3c922cf9760b0c2083ae3b26cff1f",
         "dependency_replacements": {
           "brace-expansion": "5.1.6",
           "http-cache-semantics": "4.3.0",
-          "ip-address": "10.7.7",
+          "ip-address": "10.7.8",
           "postcss-selector-parser": "7.2.1",
-          "tar": "8.1.10",
+          "tar": "8.2.0",
           "undici": "6.29.2",
           "glob": "14.0.9",
-          "minimatch": "11.0.19",
+          "minimatch": "11.0.22",
           "path-scurry": "3.0.3",
-          "@isaacs/nonrecursive-glob-match": "1.1.9",
-          "lru-cache": "11.6.3"
+          "@isaacs/nonrecursive-glob-match": "1.1.10",
+          "lru-cache": "11.6.6"
         }
       },
       "markdownlint_cli2": {
         "version": "0.25.0",
         "lockfile": "images/node/markdownlint/package-lock.json",
-        "lockfile_sha256": "f417cb46eeafe7a7937485c201b03f2220c3c4360fe69b60cc24a2d0bca9d4c4",
+        "lockfile_sha256": "e879565e6c855c483dab6ecd13f8517c1edfdb72494047396e2a3556c7f1c5c9",
         "dependency_overrides": {
           "smol-toml": "1.9.1",
           "katex": "0.19.1",
           "markdown-it": "15.0.3",
-          "re2js": "2.11.0"
+          "re2js": "2.13.0"
         },
         "security_patches": {
           "braces": {
@@ -408,9 +408,9 @@
           }
         }
       },
-      "bundle_version": "30",
+      "bundle_version": "31",
       "lockfile": "images/node/npm/package-lock.json",
-      "lockfile_sha256": "c3afbc69e4d795a230630ff8c38110c17732b6e98049a2830913ca5b1d06a589",
+      "lockfile_sha256": "c4e229d2165a989a2333cd732a47c462d12bb5e747272f01f022ec1002df2da3",
       "pnpm": {
         "version": "12.30.1",
         "store_version": "11",
@@ -426,7 +426,7 @@
           }
         }
       },
-      "redocly": "2.97.0",
+      "redocly": "2.98.0",
       "source": "https://nodejs.org/dist/",
       "assets": {
         "amd64": {
@@ -440,9 +440,9 @@
       }
     },
     "vite": {
-      "bundle_version": "39",
+      "bundle_version": "40",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "679790e9dcaa38bfff84c7ece822b999cdfecdb9ab7d9e6565808726cc4ef057",
+      "lockfile_sha256": "677bb1e12be00f013cc5f62fd29f00abffbae96970296e50d2d46a1d336c54b2",
       "typescript": "7.1.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/TypeScript",
@@ -455,10 +455,10 @@
         "compat_package": "6.0.2",
         "compiler": "6.0.3"
       },
-      "vite": "8.4.4",
+      "vite": "8.4.5",
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
-      "oxlint": "1.98.0",
+      "oxlint": "1.99.0",
       "oxlint_tsgolint": "7.1.2000",
       "oxlint_tsgolint_source": {
         "repository": "https://github.com/oxc-project/tsgolint",
@@ -467,7 +467,7 @@
           "golang.org/x/text": "v0.45.0"
         }
       },
-      "oxfmt": "0.83.0"
+      "oxfmt": "0.84.0"
     },
     "playwright": {
       "version": "1.66.1",
