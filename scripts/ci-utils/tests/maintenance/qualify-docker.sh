@@ -6,6 +6,7 @@ set -euo pipefail
 # Run fixtures on the selected local daemon's platform.
 unset DOCKER_DEFAULT_PLATFORM
 
+: "${CI_UTILS_NATIVE_CONTROLLER:?native test controller image is required}"
 repository_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 dind_image=docker.io/library/docker:29.10.2-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
 image_store=${CI_UTILS_TEST_IMAGE_STORE:-containerd}
@@ -81,7 +82,7 @@ docker run --rm --init --network="container:$fixture" --user=0 \
 	--mount "type=bind,src=${certs},dst=/fixture-tls,readonly" \
 	--env "CI_UTILS_TEST_FIXTURE=${fixture}" --env "CI_UTILS_OUTER_DAEMON=${outer_daemon}" \
 	--env SSL_CERT_FILE=/fixture-tls/ca.crt \
-	"${CI_UTILS_NATIVE_CONTROLLER:-ci-base:test}" bash -ec '
+	"$CI_UTILS_NATIVE_CONTROLLER" bash -ec '
 		/workspace/scripts/ci-utils/install.sh "$1" --from-dir /assets
 		if command -v shellspec >/dev/null; then
 			cd /workspace/scripts

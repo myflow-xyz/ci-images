@@ -32,7 +32,7 @@ The base image includes:
 - CPython 3.15.3 and its standard-library modules for repository-owned CI automation;
 - Docker CLI 29.10.2, Compose 5.8.1, and Buildx 0.39.1;
 - structured-data and diagnosis tools: `jq`, `yq`, ripgrep, and GitHub CLI;
-- shared policy tools: OSV-Scanner 2.8.0, Trivy 0.77.0, gitleaks, actionlint, shfmt, ShellCheck, and ShellSpec;
+- shared policy tools: OSV-Scanner 2.8.1, Trivy 0.77.0, gitleaks, actionlint, shfmt, ShellCheck, and ShellSpec;
 - `tini` for descendants that require subprocess reaping.
 
 Python is built from its checksum-pinned official 3.15.3 source release. Its shared-library dependencies use pinned Debian packages. The Python XML parser uses the system Expat package, so a security update to that package also updates Python's parser. The runtime contains the interpreter and standard library.
