@@ -207,6 +207,7 @@ ARG ACTIONLINT_X_NET_VERSION
 ARG ACTIONLINT_X_SYS_VERSION
 ARG BUILDARCH
 ARG COMPOSE_VERSION
+ARG COMPOSE_CONTAINERD_VERSION
 ARG COMPOSE_COMPRESS_VERSION
 ARG COMPOSE_OTEL_SDK_VERSION
 ARG COMPOSE_X_NET_VERSION
@@ -259,6 +260,7 @@ ARG TRIVY_GRPC_VERSION
 ARG TRIVY_VERSION
 ARG TRIVY_COMPRESS_VERSION
 ARG TRIVY_X_NET_VERSION
+ARG TRIVY_CONTAINERD_VERSION
 ARG TRIVY_MOBY_USER_VERSION
 ARG TRIVY_MODERNC_LIBC_VERSION
 ARG TRIVY_MODERNC_SQLITE_VERSION
@@ -449,6 +451,7 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
       "v${COMPOSE_VERSION}" \
       "golang.org/x/net@${COMPOSE_X_NET_VERSION}" \
       "go.opentelemetry.io/otel/sdk@${COMPOSE_OTEL_SDK_VERSION}" \
+      "github.com/containerd/containerd/v2@${COMPOSE_CONTAINERD_VERSION}" \
       "github.com/klauspost/compress@${COMPOSE_COMPRESS_VERSION}"; \
     build_tool \
       git-lfs \
@@ -484,6 +487,7 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
       "v${TRIVY_VERSION}" \
       "google.golang.org/grpc@${TRIVY_GRPC_VERSION}" \
       "github.com/go-jose/go-jose/v4@${TRIVY_GO_JOSE_VERSION}" \
+      "github.com/containerd/containerd/v2@${TRIVY_CONTAINERD_VERSION}" \
       "github.com/moby/sys/user@${TRIVY_MOBY_USER_VERSION}" \
       "modernc.org/sqlite@${TRIVY_MODERNC_SQLITE_VERSION}" \
       "modernc.org/libc@${TRIVY_MODERNC_LIBC_VERSION}" \
@@ -592,6 +596,7 @@ RUN set -eu; \
 ARG BUILDX_VERSION
 ARG BUILDX_MODULE_SUM
 ARG BUILDX_COMMIT
+ARG BUILDX_CONTAINERD_VERSION
 ARG BUILDX_GO_ARCHIVE_VERSION
 ARG BUILDX_X_NET_VERSION
 
@@ -614,6 +619,7 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
     chmod -R u+w "${build_directory}"; \
     cd "${build_directory}"; \
     /usr/local/go/bin/go get \
+      "github.com/containerd/containerd/v2@${BUILDX_CONTAINERD_VERSION}" \
       "github.com/moby/go-archive@${BUILDX_GO_ARCHIVE_VERSION}" \
       "golang.org/x/net@${BUILDX_X_NET_VERSION}"; \
     CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH}" \

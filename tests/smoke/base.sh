@@ -9,8 +9,10 @@ expected_gh_go=${EXPECTED_GH_GO_VERSION:?EXPECTED_GH_GO_VERSION is not set}
 expected_python=${EXPECTED_PYTHON_VERSION:?EXPECTED_PYTHON_VERSION is not set}
 expected_bash=${EXPECTED_BASH_VERSION:?EXPECTED_BASH_VERSION is not set}
 : "${EXPECTED_ACTIONLINT_VERSION:?EXPECTED_ACTIONLINT_VERSION is not set}"
+: "${EXPECTED_BUILDX_CONTAINERD_VERSION:?EXPECTED_BUILDX_CONTAINERD_VERSION is not set}"
 : "${EXPECTED_BUILDX_GO_ARCHIVE_VERSION:?EXPECTED_BUILDX_GO_ARCHIVE_VERSION is not set}"
 : "${EXPECTED_BUILDX_X_NET_VERSION:?EXPECTED_BUILDX_X_NET_VERSION is not set}"
+: "${EXPECTED_COMPOSE_CONTAINERD_VERSION:?EXPECTED_COMPOSE_CONTAINERD_VERSION is not set}"
 : "${EXPECTED_COMPOSE_OTEL_SDK_VERSION:?EXPECTED_COMPOSE_OTEL_SDK_VERSION is not set}"
 : "${EXPECTED_COMPOSE_X_NET_VERSION:?EXPECTED_COMPOSE_X_NET_VERSION is not set}"
 : "${EXPECTED_GH_X_CRYPTO_VERSION:?EXPECTED_GH_X_CRYPTO_VERSION is not set}"
@@ -37,6 +39,7 @@ expected_bash=${EXPECTED_BASH_VERSION:?EXPECTED_BASH_VERSION is not set}
 : "${EXPECTED_SHELLCHECK_VERSION:?EXPECTED_SHELLCHECK_VERSION is not set}"
 : "${EXPECTED_SHFMT_VERSION:?EXPECTED_SHFMT_VERSION is not set}"
 : "${EXPECTED_TRIVY_VERSION:?EXPECTED_TRIVY_VERSION is not set}"
+: "${EXPECTED_TRIVY_CONTAINERD_VERSION:?EXPECTED_TRIVY_CONTAINERD_VERSION is not set}"
 : "${EXPECTED_TRIVY_MOBY_USER_VERSION:?EXPECTED_TRIVY_MOBY_USER_VERSION is not set}"
 : "${EXPECTED_DOCKER_MOBY_USER_VERSION:?EXPECTED_DOCKER_MOBY_USER_VERSION is not set}"
 : "${EXPECTED_TRIVY_GRPC_VERSION:?EXPECTED_TRIVY_GRPC_VERSION is not set}"
@@ -282,6 +285,10 @@ assert_dependency_version() {
 
 assert_dependency_version \
 	/usr/local/lib/docker/cli-plugins/docker-buildx \
+	github.com/containerd/containerd/v2 \
+	"$EXPECTED_BUILDX_CONTAINERD_VERSION"
+assert_dependency_version \
+	/usr/local/lib/docker/cli-plugins/docker-buildx \
 	github.com/moby/go-archive \
 	"$EXPECTED_BUILDX_GO_ARCHIVE_VERSION"
 assert_dependency_version \
@@ -292,6 +299,10 @@ assert_dependency_version \
 	/usr/local/lib/docker/cli-plugins/docker-compose \
 	golang.org/x/net \
 	"$EXPECTED_COMPOSE_X_NET_VERSION"
+assert_dependency_version \
+	/usr/local/lib/docker/cli-plugins/docker-compose \
+	github.com/containerd/containerd/v2 \
+	"$EXPECTED_COMPOSE_CONTAINERD_VERSION"
 assert_dependency_version \
 	/usr/local/lib/docker/cli-plugins/docker-compose \
 	go.opentelemetry.io/otel/sdk \
@@ -324,6 +335,10 @@ assert_dependency_version \
 	"$(command -v trivy)" \
 	go.opentelemetry.io/otel/sdk \
 	"$EXPECTED_TRIVY_OTEL_SDK_VERSION"
+assert_dependency_version \
+	"$(command -v trivy)" \
+	github.com/containerd/containerd/v2 \
+	"$EXPECTED_TRIVY_CONTAINERD_VERSION"
 assert_dependency_version \
 	"$(command -v trivy)" \
 	github.com/moby/sys/user \

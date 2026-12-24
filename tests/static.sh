@@ -224,6 +224,7 @@ jq --exit-status '
   (.tools.base.buildx as $buildx |
     ($buildx.commit | test("^[0-9a-f]{40}$")) and
     ($buildx.module_sum | test("^h1:[A-Za-z0-9+/]{43}=$")) and
+    $buildx.dependency_overrides["github.com/containerd/containerd/v2"] == "v2.4.4" and
     $buildx.dependency_overrides["github.com/moby/go-archive"] == "v0.3.3" and
     $buildx.dependency_overrides["golang.org/x/net"] == "v0.65.0") and
   .images.node.parent == "images.base" and

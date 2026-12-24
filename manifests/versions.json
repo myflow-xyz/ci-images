@@ -19,7 +19,7 @@
     },
     "debian": {
       "reference": "docker.io/library/debian:trixie-slim",
-      "digest": "sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747"
+      "digest": "sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
     },
     "pgvector": {
       "reference": "docker.io/pgvector/pgvector:1.0.0-pg19-trixie",
@@ -113,11 +113,11 @@
         }
       },
       "git": {
-        "version": "2.56.1",
+        "version": "2.98.0",
         "source": "https://git-scm.com",
         "asset": {
-          "url": "https://www.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz",
-          "sha256": "f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f"
+          "url": "https://www.kernel.org/pub/software/scm/git/git-2.98.0.tar.xz",
+          "sha256": "e47d8a27b093a7f1c3bb7dd0b11af9a9f187b14b62349033f45e7e3c7ad15725"
         }
       },
       "git_lfs": {
@@ -157,13 +157,13 @@
         }
       },
       "osv_scanner": {
-        "version": "2.8.0",
+        "version": "2.8.1",
         "source": "https://github.com/google/osv-scanner",
         "module": "github.com/google/osv-scanner/v2/cmd/osv-scanner",
         "dependency_overrides": {
           "golang.org/x/net": "v0.65.0",
           "modernc.org/sqlite": "v1.64.0",
-          "modernc.org/libc": "v1.83.3",
+          "modernc.org/libc": "v1.83.4",
           "go.opentelemetry.io/otel/trace": "v1.48.0"
         }
       },
@@ -176,10 +176,11 @@
           "google.golang.org/grpc": "v1.86.0",
           "github.com/go-jose/go-jose/v4": "v4.1.9",
           "modernc.org/sqlite": "v1.64.0",
-          "modernc.org/libc": "v1.83.3",
+          "modernc.org/libc": "v1.83.4",
           "github.com/klauspost/compress": "v1.21.0",
           "go.opentelemetry.io/otel/sdk": "v1.48.0",
-          "github.com/moby/sys/user": "v0.5.1"
+          "github.com/moby/sys/user": "v0.5.1",
+          "github.com/containerd/containerd/v2": "v2.4.4"
         }
       },
       "python": {
@@ -260,7 +261,8 @@
         "dependency_overrides": {
           "golang.org/x/net": "v0.65.0",
           "github.com/klauspost/compress": "v1.21.0",
-          "go.opentelemetry.io/otel/sdk": "v1.48.0"
+          "go.opentelemetry.io/otel/sdk": "v1.48.0",
+          "github.com/containerd/containerd/v2": "v2.4.4"
         }
       },
       "buildx": {
@@ -270,7 +272,8 @@
         "module_sum": "h1:s4hM0MAtwEuEIVSHKkPpdo0gxP5FYzJc5/s65jVB2vc=",
         "dependency_overrides": {
           "github.com/moby/go-archive": "v0.3.3",
-          "golang.org/x/net": "v0.65.0"
+          "golang.org/x/net": "v0.65.0",
+          "github.com/containerd/containerd/v2": "v2.4.4"
         }
       },
       "libexpat": {
@@ -309,7 +312,7 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "07d3669cd7f94e856b3e8d3c64d7ce52ede350d2151e515e1cd7ce7cea57d1fc"
+        "lockfile_sha256": "6cd6aa1d9e6f95a0884712375f6dd4635cb1794e8e5b2a3049816cfe54f44973"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
@@ -327,7 +330,7 @@
           "golang.org/x/crypto": "v0.62.0",
           "golang.org/x/net": "v0.65.0",
           "google.golang.org/grpc": "v1.86.0",
-          "modernc.org/libc": "v1.83.3",
+          "modernc.org/libc": "v1.83.4",
           "modernc.org/sqlite": "v1.64.0",
           "github.com/andybalholm/brotli": "v1.3.0",
           "github.com/klauspost/compress": "v1.21.0"
@@ -352,10 +355,10 @@
         "version": "v1.11.0"
       },
       "linux_libc_dev": {
-        "version": "7.3.10-1",
+        "version": "7.3.11-1",
         "asset": {
-          "url": "https://snapshot.debian.org/archive/debian/20261220T083450Z/pool/main/l/linux/linux-libc-dev_7.3.10-1_all.deb",
-          "sha256": "3b1f1c6ed35928ab1276c2dd23190b9720f62fd0921de9177cff1ba592012f6a"
+          "url": "https://snapshot.debian.org/archive/debian/20261223T203717Z/pool/main/l/linux/linux-libc-dev_7.3.11-1_all.deb",
+          "sha256": "6a674c8381c174c280cc5e8779d67113c485246568cf5ddf2e0c2acac183f697"
         }
       },
       "libxml2": {

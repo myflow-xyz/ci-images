@@ -7,7 +7,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | Component | Version |
 | --- | --- |
 | `Bash` | `5.3.20` |
-| `Git` | `2.56.1` |
+| `Git` | `2.98.0` |
 | `Git LFS` | `3.8.1` |
 | `GitHub CLI` | `2.108.0` |
 | `CPython` | `3.15.3` |
@@ -17,7 +17,7 @@ This page provides one view of the explicitly pinned runtimes and first-order to
 | `actionlint` | `1.7.12` |
 | `gitleaks` | `8.30.1` |
 | `jq` | `1.8.2` |
-| `osv-scanner` | `2.8.0` |
+| `osv-scanner` | `2.8.1` |
 | `ripgrep` | `16.0.0` |
 | `ShellCheck` | `0.12.0` |
 | `shellspec` | `0.28.1` |
@@ -113,7 +113,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `Go` | `1.27.5` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
-| `linux-libc-dev` | `7.3.10-1` |
+| `linux-libc-dev` | `7.3.11-1` |
 | `Hurl` | `8.1.0` |
 | `sqlc` | `1.31.1` |
 | `goose` | `3.30.2` |
