@@ -316,11 +316,13 @@
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
-        "version": "v1.31.1",
+        "version": "v1.32.0",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.65.0",
-          "google.golang.org/grpc": "v1.86.0",
-          "github.com/google/cel-go": "v0.31.0"
+          "golang.org/x/net": "v0.65.0"
+        },
+        "embedded_dependencies": {
+          "cel.dev/cel-go": "v0.33.4",
+          "google.golang.org/grpc": "v1.86.0"
         }
       },
       "goose": {

@@ -267,11 +267,7 @@ build_go() {
 		--build-arg "RUST_SHA256_ARM64=$(json '.build_dependencies.rust.assets.arm64.sha256')" \
 		--build-arg "SQLC_VERSION=$(json '.tools.go.sqlc.version')" \
 		--build-arg \
-		"SQLC_CEL_GO_VERSION=$(json '.tools.go.sqlc.dependency_overrides["github.com/google/cel-go"]')" \
-		--build-arg \
 		"SQLC_X_NET_VERSION=$(json '.tools.go.sqlc.dependency_overrides["golang.org/x/net"]')" \
-		--build-arg \
-		"SQLC_GRPC_VERSION=$(json '.tools.go.sqlc.dependency_overrides["google.golang.org/grpc"]')" \
 		--build-arg "GOOSE_VERSION=$(json '.tools.go.goose.version')" \
 		--build-arg \
 		"GOOSE_COMPRESS_VERSION=$(json '.tools.go.goose.dependency_overrides["github.com/klauspost/compress"]')" \

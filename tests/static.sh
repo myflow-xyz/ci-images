@@ -327,6 +327,7 @@ jq --exit-status '
     .tools.base.yq.embedded_dependencies[],
     .tools.go.golangci_lint.dependency_overrides[],
     .tools.go.sqlc.dependency_overrides[],
+    .tools.go.sqlc.embedded_dependencies[],
     .tools.go.goose.dependency_overrides[],
     .tools.vite.typescript_source.dependency_overrides[],
     .tools.vite.oxlint_tsgolint_source.dependency_overrides[],

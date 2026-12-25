@@ -115,7 +115,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
 | `linux-libc-dev` | `7.3.11-1` |
 | `Hurl` | `8.1.0` |
-| `sqlc` | `1.31.1` |
+| `sqlc` | `1.32.0` |
 | `goose` | `3.30.2` |
 | `golangci-lint` | `2.16.0` |
 | `goimports` | `0.54.0` |

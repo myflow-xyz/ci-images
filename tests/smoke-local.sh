@@ -134,7 +134,7 @@ if [[ $target == all || $target == go ]]; then
 		--env "EXPECTED_GO_VERSION=$(json '.tools.go.runtime')" \
 		--env "EXPECTED_SQLC_VERSION=$(json '.tools.go.sqlc.version')" \
 		--env \
-		"EXPECTED_SQLC_CEL_GO_VERSION=$(json '.tools.go.sqlc.dependency_overrides["github.com/google/cel-go"]')" \
+		"EXPECTED_SQLC_CEL_GO_VERSION=$(json '.tools.go.sqlc.embedded_dependencies["cel.dev/cel-go"]')" \
 		--env "EXPECTED_GOOSE_VERSION=$(json '.tools.go.goose.version')" \
 		--env \
 		"EXPECTED_GOOSE_X_CRYPTO_VERSION=$(json '.tools.go.goose.dependency_overrides["golang.org/x/crypto"]')" \
@@ -157,7 +157,7 @@ if [[ $target == all || $target == go ]]; then
 		--env \
 		"EXPECTED_SQLC_X_NET_VERSION=$(json '.tools.go.sqlc.dependency_overrides["golang.org/x/net"]')" \
 		--env \
-		"EXPECTED_SQLC_GRPC_VERSION=$(json '.tools.go.sqlc.dependency_overrides["google.golang.org/grpc"]')"
+		"EXPECTED_SQLC_GRPC_VERSION=$(json '.tools.go.sqlc.embedded_dependencies["google.golang.org/grpc"]')"
 fi
 
 if [[ $target == all || $target == node ]]; then
