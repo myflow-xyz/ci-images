@@ -340,7 +340,8 @@ for target in "${names[@]/%/-amd64}" "${names[@]/%/-arm64}"; do
 			"LINUX_LIBC_DEV_ASSET_URL=$(jq -r '.tools.go.linux_libc_dev.asset.url' "$manifest")" \
 			"LINUX_LIBC_DEV_SHA256=$(jq -r '.tools.go.linux_libc_dev.asset.sha256' "$manifest")" \
 			"LINUX_LIBC_DEV_VERSION=$(jq -r '.tools.go.linux_libc_dev.version' "$manifest")" \
-			"SQLC_CEL_GO_VERSION=$(jq -r '.tools.go.sqlc.dependency_overrides["github.com/google/cel-go"]' "$manifest")" \
+			"SQLC_VERSION=$(jq -r '.tools.go.sqlc.version' "$manifest")" \
+			"SQLC_X_NET_VERSION=$(jq -r '.tools.go.sqlc.dependency_overrides["golang.org/x/net"]' "$manifest")" \
 			"GOOSE_MODERNC_LIBC_VERSION=$(jq -r '.tools.go.goose.dependency_overrides["modernc.org/libc"]' "$manifest")" \
 			"GOIMPORTS_VERSION=$(jq -r '.tools.go.goimports.version' "$manifest")" \
 			"GOVULNCHECK_VERSION=$(jq -r '.tools.go.govulncheck.version' "$manifest")"; do
