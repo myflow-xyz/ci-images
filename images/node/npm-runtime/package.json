@@ -5,16 +5,16 @@
   "description": "Locked dependency replacements for the MyFlow CI npm runtime",
   "license": "AGPL-3.0-only",
   "dependencies": {
-    "@isaacs/nonrecursive-glob-match": "1.1.10",
+    "@isaacs/nonrecursive-glob-match": "1.1.13",
     "brace-expansion": "5.1.6",
     "glob": "14.0.9",
     "http-cache-semantics": "4.3.0",
     "ip-address": "10.7.8",
-    "lru-cache": "11.6.6",
-    "minimatch": "11.0.22",
+    "lru-cache": "11.6.7",
+    "minimatch": "11.0.26",
     "path-scurry": "3.0.3",
     "postcss-selector-parser": "7.2.1",
-    "tar": "8.2.0",
+    "tar": "8.2.1",
     "undici": "6.29.2"
   }
 }
