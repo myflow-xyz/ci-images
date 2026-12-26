@@ -376,7 +376,7 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "5b703711b76acb9bb544a386508eddd293a9e35333e85034b6d7d033728261fa",
+        "lockfile_sha256": "5f3d7fc4f40a6cfea80ea2e6cad32ec69dbd88ecdb9a339e8d0f402568bd0f37",
         "dependency_replacements": {
           "brace-expansion": "5.1.6",
           "http-cache-semantics": "4.3.0",
@@ -384,9 +384,9 @@
           "postcss-selector-parser": "7.2.1",
           "tar": "8.2.1",
           "undici": "6.29.2",
-          "glob": "14.0.9",
-          "minimatch": "11.0.26",
-          "path-scurry": "3.0.3",
+          "glob": "15.0.15",
+          "minimatch": "11.0.27",
+          "path-scurry": "4.1.6",
           "@isaacs/nonrecursive-glob-match": "1.1.13",
           "lru-cache": "11.6.7"
         }
