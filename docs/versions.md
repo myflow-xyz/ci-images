@@ -141,7 +141,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `@typescript/native` | `7.1.2` |
 | `TypeScript compatibility package` | `6.0.2` |
 | `TypeScript legacy compiler` | `6.0.3` |
-| `vite` | `8.4.5` |
+| `vite` | `8.4.6` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
 | `oxlint` | `1.99.0` |

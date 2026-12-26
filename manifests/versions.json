@@ -442,9 +442,9 @@
       }
     },
     "vite": {
-      "bundle_version": "40",
+      "bundle_version": "41",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "677bb1e12be00f013cc5f62fd29f00abffbae96970296e50d2d46a1d336c54b2",
+      "lockfile_sha256": "e5da7f1512fa697ed863475a4903ab43f59ddf89f69b7020bed61201c30b2936",
       "typescript": "7.1.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/TypeScript",
@@ -457,7 +457,7 @@
         "compat_package": "6.0.2",
         "compiler": "6.0.3"
       },
-      "vite": "8.4.5",
+      "vite": "8.4.6",
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
       "oxlint": "1.99.0",
