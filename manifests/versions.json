@@ -479,11 +479,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/playwright/debian-packages.amd64.lock",
-            "lockfile_sha256": "3fd32b3134d6f0d36d33fd8a7891596f2d4ff138abeab4ceafcf12905bf167f7"
+            "lockfile_sha256": "d3e014d2bdd4f394210a30a25aa13601048ad727d736e006fc8a95f5cca2796e"
           },
           "arm64": {
             "lockfile": "images/playwright/debian-packages.arm64.lock",
-            "lockfile_sha256": "3fd32b3134d6f0d36d33fd8a7891596f2d4ff138abeab4ceafcf12905bf167f7"
+            "lockfile_sha256": "d3e014d2bdd4f394210a30a25aa13601048ad727d736e006fc8a95f5cca2796e"
           }
         }
       }

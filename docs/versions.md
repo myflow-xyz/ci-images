@@ -160,14 +160,19 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Package | Version |
 | --- | --- |
+| `fontconfig` | `2.17.1-5` |
+| `fontconfig-config` | `2.17.1-5` |
 | `libasound2-data` | `1.2.16.1-3` |
 | `libasound2t64` | `1.2.16.1-3` |
 | `libavahi-client3` | `0.8-22` |
 | `libavahi-common3` | `0.8-22` |
 | `libavahi-common-data` | `0.8-22` |
 | `libcups2t64` | `2.4.21-2` |
+| `libfontconfig1` | `2.17.1-5` |
 | `libfontenc1` | `1:1.1.10-1` |
 | `libglib2.0-0t64` | `2.90.3-1` |
+| `libharfbuzz0b` | `14.4.0+ds-1` |
+| `libpango-1.0-0` | `1.58.3-1` |
 | `libpcre2-8-0` | `10.49-1` |
 | `libx11-xcb1` | `2:1.8.14-1` |
 | `libxfont2` | `1:2.0.10-1` |
