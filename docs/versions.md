@@ -39,7 +39,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `dash` | `0.5.12-12` |
 | `diffutils` | `1:3.10-4` |
 | `findutils` | `4.10.0-3` |
-| `gawk` | `1:5.2.1-2+b1 (amd64) / 1:5.2.1-2+b2 (arm64)` |
+| `gawk` | `1:5.3.2-1 (amd64) / 1:5.3.2-1+b1 (arm64)` |
 | `git` | `1:2.47.3-0+deb13u1` |
 | `grep` | `3.11-4 (amd64) / 3.11-4+b1 (arm64)` |
 | `gzip` | `1.13-1+deb13u1` |
@@ -55,6 +55,10 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `liberror-perl` | `0.17032-1` |
 | `libexpat1` | `2.11.0-2` |
 | `libgnutls30t64` | `3.8.14-2` |
+| `libgssapi-krb5-2` | `1.22.3-1` |
+| `libk5crypto3` | `1.22.3-1` |
+| `libkrb5-3` | `1.22.3-1` |
+| `libkrb5support0` | `1.22.3-1` |
 | `liblastlog2-2` | `2.42.4-1` |
 | `libmount1` | `2.42.4-1` |
 | `libncursesw6` | `6.6+20260608-2` |
@@ -163,6 +167,8 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `libavahi-common-data` | `0.8-22` |
 | `libcups2t64` | `2.4.21-2` |
 | `libfontenc1` | `1:1.1.10-1` |
+| `libglib2.0-0t64` | `2.90.3-1` |
+| `libpcre2-8-0` | `10.49-1` |
 | `libx11-xcb1` | `2:1.8.14-1` |
 | `libxfont2` | `1:2.0.10-1` |
 | `libxi6` | `2:1.8.4-1` |
@@ -200,6 +206,10 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `libgcrypt20` | `1.12.5-2` |
 | `libgnutls30t64` | `3.8.14-2` |
 | `libgpg-error0` | `1.62-2` |
+| `libgssapi-krb5-2` | `1.22.3-1` |
+| `libk5crypto3` | `1.22.3-1` |
+| `libkrb5-3` | `1.22.3-1` |
+| `libkrb5support0` | `1.22.3-1` |
 | `libksba8` | `1.9.2-2` |
 | `liblastlog2-2` | `2.42.4-1` |
 | `libmount1` | `2.42.4-1` |

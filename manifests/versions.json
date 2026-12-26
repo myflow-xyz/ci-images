@@ -85,11 +85,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/base/debian-packages.amd64.lock",
-            "lockfile_sha256": "f3b71de015e8edbc797abe7d5558cbd07eafafda8a9ffa4d53cebced0f991e7e"
+            "lockfile_sha256": "6d8e09aa450e4f0256d2e0ce058a9311bfc5b8970ef5eab45898a85c43ac80f3"
           },
           "arm64": {
             "lockfile": "images/base/debian-packages.arm64.lock",
-            "lockfile_sha256": "6b050fce9f2478fc4252451817a13e1feb30ad54ff4c98ddd31542902d8fbaf8"
+            "lockfile_sha256": "a71244ab9a42dffbca8402cca3f5c85b5a0595fab40317718d93de029a6d2127"
           }
         }
       },
@@ -479,11 +479,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/playwright/debian-packages.amd64.lock",
-            "lockfile_sha256": "d0ff99092705dbef5dbd745fccda0ec99f97bde776b1209c2f3a4d7404ea144e"
+            "lockfile_sha256": "3fd32b3134d6f0d36d33fd8a7891596f2d4ff138abeab4ceafcf12905bf167f7"
           },
           "arm64": {
             "lockfile": "images/playwright/debian-packages.arm64.lock",
-            "lockfile_sha256": "d0ff99092705dbef5dbd745fccda0ec99f97bde776b1209c2f3a4d7404ea144e"
+            "lockfile_sha256": "3fd32b3134d6f0d36d33fd8a7891596f2d4ff138abeab4ceafcf12905bf167f7"
           }
         }
       }
@@ -504,11 +504,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/postgres/debian-packages.amd64.lock",
-            "lockfile_sha256": "6e9877c9345a3966a4e4818cea562fa24c44ecd4ff77ed9c121ba11ab8bff2ff"
+            "lockfile_sha256": "6e7c5de313612bef38f8d47e56560dc3e2a72c07efa9cd3d650ff250c6d67dcd"
           },
           "arm64": {
             "lockfile": "images/postgres/debian-packages.arm64.lock",
-            "lockfile_sha256": "6e9877c9345a3966a4e4818cea562fa24c44ecd4ff77ed9c121ba11ab8bff2ff"
+            "lockfile_sha256": "6e7c5de313612bef38f8d47e56560dc3e2a72c07efa9cd3d650ff250c6d67dcd"
           }
         }
       }
