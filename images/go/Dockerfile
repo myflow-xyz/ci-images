@@ -160,8 +160,6 @@ ARG LINUX_LIBC_DEV_SHA256
 ARG LINUX_LIBC_DEV_VERSION
 ARG MANIFEST_SHA=unknown
 ARG SQLC_VERSION
-ARG SQLC_CEL_GO_VERSION
-ARG SQLC_GRPC_VERSION
 ARG SQLC_X_NET_VERSION
 ARG TARGETARCH
 
@@ -250,9 +248,7 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
       sqlc \
       github.com/sqlc-dev/sqlc/cmd/sqlc \
       "${SQLC_VERSION}" \
-      "github.com/google/cel-go@${SQLC_CEL_GO_VERSION}" \
-      "golang.org/x/net@${SQLC_X_NET_VERSION}" \
-      "google.golang.org/grpc@${SQLC_GRPC_VERSION}"; \
+      "golang.org/x/net@${SQLC_X_NET_VERSION}"; \
     build_tool \
       goose \
       github.com/pressly/goose/v3/cmd/goose \

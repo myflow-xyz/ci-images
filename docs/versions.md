@@ -39,20 +39,26 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `dash` | `0.5.12-12` |
 | `diffutils` | `1:3.10-4` |
 | `findutils` | `4.10.0-3` |
-| `gawk` | `1:5.2.1-2+b1 (amd64) / 1:5.2.1-2+b2 (arm64)` |
+| `gawk` | `1:5.3.2-1 (amd64) / 1:5.3.2-1+b1 (arm64)` |
 | `git` | `1:2.47.3-0+deb13u1` |
 | `grep` | `3.11-4 (amd64) / 3.11-4+b1 (arm64)` |
 | `gzip` | `1.13-1+deb13u1` |
-| `libacl1` | `2.4.0-1` |
+| `libacl1` | `2.4.0-2` |
 | `libblkid1` | `2.42.4-1` |
-| `libc-bin` | `2.44-6` |
-| `libc-gconv-modules-extra` | `2.44-6` |
-| `libc-l10n` | `2.44-6` |
-| `libc6` | `2.44-6` |
+| `libc-bin` | `2.44-7` |
+| `libc-gconv-modules-extra` | `2.44-7` |
+| `libc-l10n` | `2.44-7` |
+| `libc6` | `2.44-7` |
 | `libcurl3t64-gnutls` | `8.24.0-1` |
 | `libcurl4-gnutls` | `8.24.0-1` |
 | `libcurl4t64` | `8.24.0-1` |
+| `liberror-perl` | `0.17032-1` |
 | `libexpat1` | `2.11.0-2` |
+| `libgnutls30t64` | `3.8.14-2` |
+| `libgssapi-krb5-2` | `1.22.3-1` |
+| `libk5crypto3` | `1.22.3-1` |
+| `libkrb5-3` | `1.22.3-1` |
+| `libkrb5support0` | `1.22.3-1` |
 | `liblastlog2-2` | `2.42.4-1` |
 | `libmount1` | `2.42.4-1` |
 | `libncursesw6` | `6.6+20260608-2` |
@@ -60,6 +66,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libngtcp2-16` | `1.24.0-1` |
 | `libngtcp2-crypto-gnutls8` | `1.24.0-1` |
 | `libngtcp2-crypto-ossl0` | `1.24.0-1` |
+| `libp11-kit0` | `0.26.6-2` |
 | `libperl5.44` | `5.44.0-3` |
 | `libsmartcols1` | `2.42.4-1` |
 | `libsqlite3-0` | `3.55.0-1` |
@@ -70,7 +77,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libx11-6` | `2:1.8.14-1` |
 | `libx11-data` | `2:1.8.14-1` |
 | `libxrender1` | `1:0.9.13-1` |
-| `locales` | `2.44-6` |
+| `locales` | `2.44-7` |
 | `login` | `1:4.16.0-2+really2.42.4-1` |
 | `make` | `4.4.1-2` |
 | `media-types` | `13.0.0` |
@@ -101,7 +108,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | Package | Version |
 | --- | --- |
 | `iproute2` | `6.15.0-1` |
-| `iputils-ping` | `3:20240905-3` |
+| `iputils-ping` | `3:20250605-1 (amd64) / 3:20250605-1+b1 (arm64)` |
 | `libpcap0.8t64` | `1.11.1-1` |
 | `nftables` | `1.1.3-1` |
 | `tcpdump` | `4.99.5-2` |
@@ -115,7 +122,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
 | `linux-libc-dev` | `7.3.11-1` |
 | `Hurl` | `8.1.0` |
-| `sqlc` | `1.31.1` |
+| `sqlc` | `1.32.0` |
 | `goose` | `3.30.2` |
 | `golangci-lint` | `2.16.0` |
 | `goimports` | `0.54.0` |
@@ -129,7 +136,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `npm` | `12.2.3` |
 | `pnpm` | `12.30.1` |
 | `markdownlint-cli2` | `0.25.0` |
-| `@redocly/cli` | `2.98.0` |
+| `@redocly/cli` | `2.99.0` |
 
 ## `ci-vite`
 
@@ -138,7 +145,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `@typescript/native` | `7.1.2` |
 | `TypeScript compatibility package` | `6.0.2` |
 | `TypeScript legacy compiler` | `6.0.3` |
-| `vite` | `8.4.5` |
+| `vite` | `8.4.6` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
 | `oxlint` | `1.99.0` |
@@ -153,10 +160,25 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 
 | Package | Version |
 | --- | --- |
+| `fontconfig` | `2.17.1-5` |
+| `fontconfig-config` | `2.17.1-5` |
+| `libasound2-data` | `1.2.16.1-3` |
+| `libasound2t64` | `1.2.16.1-3` |
+| `libavahi-client3` | `0.8-22` |
+| `libavahi-common3` | `0.8-22` |
+| `libavahi-common-data` | `0.8-22` |
 | `libcups2t64` | `2.4.21-2` |
+| `libfontconfig1` | `2.17.1-5` |
+| `libfontenc1` | `1:1.1.10-1` |
+| `libglib2.0-0t64` | `2.90.3-1` |
+| `libharfbuzz0b` | `14.4.0+ds-1` |
+| `libpango-1.0-0` | `1.58.3-1` |
+| `libpcre2-8-0` | `10.49-1` |
 | `libx11-xcb1` | `2:1.8.14-1` |
+| `libxfont2` | `1:2.0.10-1` |
 | `libxi6` | `2:1.8.4-1` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
+| `libxpm4` | `1:3.5.20-1` |
 | `xserver-common` | `2:21.1.26-1` |
 | `xvfb` | `2:21.1.26-1` |
 
@@ -173,24 +195,31 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | Package | Version |
 | --- | --- |
 | `bsdutils` | `1:2.42.4-1` |
-| `dirmngr` | `2.4.9-9` |
-| `gnupg` | `2.4.9-9` |
-| `gnupg-l10n` | `2.4.9-9` |
-| `gpg` | `2.4.9-9` |
-| `gpg-agent` | `2.4.9-9` |
-| `gpgconf` | `2.4.9-9` |
-| `gpgsm` | `2.4.9-9` |
-| `libacl1` | `2.4.0-1` |
+| `dirmngr` | `2.4.9-10` |
+| `gnupg` | `2.4.9-10` |
+| `gnupg-l10n` | `2.4.9-10` |
+| `gpg` | `2.4.9-10` |
+| `gpg-agent` | `2.4.9-10` |
+| `gpgconf` | `2.4.9-10` |
+| `gpgsm` | `2.4.9-10` |
+| `libacl1` | `2.4.0-2` |
 | `libblkid1` | `2.42.4-1` |
-| `libc-bin` | `2.44-6` |
-| `libc-gconv-modules-extra` | `2.44-6` |
-| `libc-l10n` | `2.44-6` |
-| `libc6` | `2.44-6` |
+| `libc-bin` | `2.44-7` |
+| `libc-gconv-modules-extra` | `2.44-7` |
+| `libc-l10n` | `2.44-7` |
+| `libc6` | `2.44-7` |
 | `libgcrypt20` | `1.12.5-2` |
+| `libgnutls30t64` | `3.8.14-2` |
 | `libgpg-error0` | `1.62-2` |
+| `libgssapi-krb5-2` | `1.22.3-1` |
+| `libk5crypto3` | `1.22.3-1` |
+| `libkrb5-3` | `1.22.3-1` |
+| `libkrb5support0` | `1.22.3-1` |
+| `libksba8` | `1.9.2-2` |
 | `liblastlog2-2` | `2.42.4-1` |
 | `libmount1` | `2.42.4-1` |
 | `libncursesw6` | `6.6+20260608-2` |
+| `libp11-kit0` | `0.26.6-2` |
 | `libperl5.44` | `5.44.0-3` |
 | `libsmartcols1` | `2.42.4-1` |
 | `libsqlite3-0` | `3.55.0-1` |
@@ -200,7 +229,7 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `libudev1` | `263-1` |
 | `libuuid1` | `2.42.4-1` |
 | `libxml2` | `2.12.7+dfsg+really2.9.14-2.4` |
-| `locales` | `2.44-6` |
+| `locales` | `2.44-7` |
 | `login` | `1:4.16.0-2+really2.42.4-1` |
 | `mount` | `2.42.4-1` |
 | `ncurses-base` | `6.6+20260608-2` |

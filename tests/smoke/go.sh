@@ -62,6 +62,7 @@ hurl --version |
 	grep --fixed-strings "hurl ${EXPECTED_HURL_VERSION}" >/dev/null
 hurlfmt --version |
 	grep --fixed-strings "hurlfmt ${EXPECTED_HURL_VERSION}" >/dev/null
+[[ $(sqlc version) == "$expected_sqlc" ]]
 
 assert_module_version() {
 	local command=$1
@@ -102,7 +103,7 @@ assert_dependency_version() {
 
 assert_dependency_version \
 	sqlc \
-	github.com/google/cel-go \
+	cel.dev/cel-go \
 	"$EXPECTED_SQLC_CEL_GO_VERSION"
 assert_dependency_version \
 	sqlc \

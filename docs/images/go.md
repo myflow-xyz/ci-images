@@ -10,7 +10,7 @@ The initial image contract includes:
 - a C compiler, libc development headers, and native build prerequisites for race-enabled tests;
 - Go's standard build, format, vet, test, and coverage commands;
 - HTTP/API end-to-end testing with Hurl 8.1.0 and request formatting with `hurlfmt`;
-- sqlc 1.31.1;
+- sqlc 1.32.0;
 - Goose 3.30.2;
 - golangci-lint 2.16.0;
 - `goimports` 0.54.0 and `govulncheck` 1.11.0.

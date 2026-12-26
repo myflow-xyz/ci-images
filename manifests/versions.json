@@ -11,7 +11,7 @@
   },
   "debian_snapshot": "20261220T083450Z",
   "debian_updates_snapshot": "20261113T210000Z",
-  "debian_additional_updates_snapshot": "20261220T083450Z",
+  "debian_additional_updates_snapshot": "20261225T202854Z",
   "upstream_images": {
     "dockerfile_frontend": {
       "reference": "docker.io/docker/dockerfile:1.29.0",
@@ -85,11 +85,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/base/debian-packages.amd64.lock",
-            "lockfile_sha256": "58a8c517a375f09a6b1e1e6d72a4fd71fac96186933ea74777b951dccf414750"
+            "lockfile_sha256": "6d8e09aa450e4f0256d2e0ce058a9311bfc5b8970ef5eab45898a85c43ac80f3"
           },
           "arm64": {
             "lockfile": "images/base/debian-packages.arm64.lock",
-            "lockfile_sha256": "224b4c6996ddef231cb8493c527b5a7d29c85213dfe4631b9684b7ca61aa3e02"
+            "lockfile_sha256": "a71244ab9a42dffbca8402cca3f5c85b5a0595fab40317718d93de029a6d2127"
           }
         }
       },
@@ -163,7 +163,7 @@
         "dependency_overrides": {
           "golang.org/x/net": "v0.65.0",
           "modernc.org/sqlite": "v1.64.0",
-          "modernc.org/libc": "v1.83.4",
+          "modernc.org/libc": "v1.83.5",
           "go.opentelemetry.io/otel/trace": "v1.48.0"
         }
       },
@@ -176,7 +176,7 @@
           "google.golang.org/grpc": "v1.86.0",
           "github.com/go-jose/go-jose/v4": "v4.1.9",
           "modernc.org/sqlite": "v1.64.0",
-          "modernc.org/libc": "v1.83.4",
+          "modernc.org/libc": "v1.83.5",
           "github.com/klauspost/compress": "v1.21.0",
           "go.opentelemetry.io/otel/sdk": "v1.48.0",
           "github.com/moby/sys/user": "v0.5.1",
@@ -312,15 +312,17 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "6cd6aa1d9e6f95a0884712375f6dd4635cb1794e8e5b2a3049816cfe54f44973"
+        "lockfile_sha256": "795a2805d57910402bd69bdf5ed81e1a31284297d4e78c331d6867a200721a0f"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
-        "version": "v1.31.1",
+        "version": "v1.32.0",
         "dependency_overrides": {
-          "golang.org/x/net": "v0.65.0",
-          "google.golang.org/grpc": "v1.86.0",
-          "github.com/google/cel-go": "v0.31.0"
+          "golang.org/x/net": "v0.65.0"
+        },
+        "embedded_dependencies": {
+          "cel.dev/cel-go": "v0.33.4",
+          "google.golang.org/grpc": "v1.86.0"
         }
       },
       "goose": {
@@ -330,7 +332,7 @@
           "golang.org/x/crypto": "v0.62.0",
           "golang.org/x/net": "v0.65.0",
           "google.golang.org/grpc": "v1.86.0",
-          "modernc.org/libc": "v1.83.4",
+          "modernc.org/libc": "v1.83.5",
           "modernc.org/sqlite": "v1.64.0",
           "github.com/andybalholm/brotli": "v1.3.0",
           "github.com/klauspost/compress": "v1.21.0"
@@ -374,30 +376,30 @@
           "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
         },
         "lockfile": "images/node/npm-runtime/package-lock.json",
-        "lockfile_sha256": "307358f9dcb446cc39db16beefca57098bb3c922cf9760b0c2083ae3b26cff1f",
+        "lockfile_sha256": "5f3d7fc4f40a6cfea80ea2e6cad32ec69dbd88ecdb9a339e8d0f402568bd0f37",
         "dependency_replacements": {
           "brace-expansion": "5.1.6",
           "http-cache-semantics": "4.3.0",
           "ip-address": "10.7.8",
           "postcss-selector-parser": "7.2.1",
-          "tar": "8.2.0",
+          "tar": "8.2.1",
           "undici": "6.29.2",
-          "glob": "14.0.9",
-          "minimatch": "11.0.22",
-          "path-scurry": "3.0.3",
-          "@isaacs/nonrecursive-glob-match": "1.1.10",
-          "lru-cache": "11.6.6"
+          "glob": "15.0.15",
+          "minimatch": "11.0.27",
+          "path-scurry": "4.1.6",
+          "@isaacs/nonrecursive-glob-match": "1.1.13",
+          "lru-cache": "11.6.7"
         }
       },
       "markdownlint_cli2": {
         "version": "0.25.0",
         "lockfile": "images/node/markdownlint/package-lock.json",
-        "lockfile_sha256": "e879565e6c855c483dab6ecd13f8517c1edfdb72494047396e2a3556c7f1c5c9",
+        "lockfile_sha256": "53ca3a1150ec4a9c13f5caae79d42f92feb95144be6a8e2979015fdb0475ba4e",
         "dependency_overrides": {
           "smol-toml": "1.9.1",
-          "katex": "0.19.1",
-          "markdown-it": "15.0.3",
-          "re2js": "2.13.0"
+          "katex": "0.19.2",
+          "markdown-it": "15.2.1",
+          "re2js": "2.13.1"
         },
         "security_patches": {
           "braces": {
@@ -408,9 +410,9 @@
           }
         }
       },
-      "bundle_version": "31",
+      "bundle_version": "32",
       "lockfile": "images/node/npm/package-lock.json",
-      "lockfile_sha256": "c4e229d2165a989a2333cd732a47c462d12bb5e747272f01f022ec1002df2da3",
+      "lockfile_sha256": "d504a17e3934e40d11e6d99653b949c5a6cb072ac3322d94155e36d39e181861",
       "pnpm": {
         "version": "12.30.1",
         "store_version": "11",
@@ -426,7 +428,7 @@
           }
         }
       },
-      "redocly": "2.98.0",
+      "redocly": "2.99.0",
       "source": "https://nodejs.org/dist/",
       "assets": {
         "amd64": {
@@ -440,9 +442,9 @@
       }
     },
     "vite": {
-      "bundle_version": "40",
+      "bundle_version": "41",
       "lockfile": "images/vite/npm/package-lock.json",
-      "lockfile_sha256": "677bb1e12be00f013cc5f62fd29f00abffbae96970296e50d2d46a1d336c54b2",
+      "lockfile_sha256": "e5da7f1512fa697ed863475a4903ab43f59ddf89f69b7020bed61201c30b2936",
       "typescript": "7.1.2",
       "typescript_source": {
         "repository": "https://github.com/microsoft/TypeScript",
@@ -455,7 +457,7 @@
         "compat_package": "6.0.2",
         "compiler": "6.0.3"
       },
-      "vite": "8.4.5",
+      "vite": "8.4.6",
       "vitest": "5.1.2",
       "coverage_v8": "5.1.2",
       "oxlint": "1.99.0",
@@ -477,11 +479,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/playwright/debian-packages.amd64.lock",
-            "lockfile_sha256": "113dbcbd46ef9c5809a47432f6cdb6decb03c00492843d8a599b5e82b73eb63b"
+            "lockfile_sha256": "d3e014d2bdd4f394210a30a25aa13601048ad727d736e006fc8a95f5cca2796e"
           },
           "arm64": {
             "lockfile": "images/playwright/debian-packages.arm64.lock",
-            "lockfile_sha256": "113dbcbd46ef9c5809a47432f6cdb6decb03c00492843d8a599b5e82b73eb63b"
+            "lockfile_sha256": "d3e014d2bdd4f394210a30a25aa13601048ad727d736e006fc8a95f5cca2796e"
           }
         }
       }
@@ -502,11 +504,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/postgres/debian-packages.amd64.lock",
-            "lockfile_sha256": "55fd1a8b7daee9435275a584d41c184e816dac1743eeda4f7ee8cb345ff4a215"
+            "lockfile_sha256": "6e7c5de313612bef38f8d47e56560dc3e2a72c07efa9cd3d650ff250c6d67dcd"
           },
           "arm64": {
             "lockfile": "images/postgres/debian-packages.arm64.lock",
-            "lockfile_sha256": "55fd1a8b7daee9435275a584d41c184e816dac1743eeda4f7ee8cb345ff4a215"
+            "lockfile_sha256": "6e7c5de313612bef38f8d47e56560dc3e2a72c07efa9cd3d650ff250c6d67dcd"
           }
         }
       }
@@ -516,11 +518,11 @@
         "lockfiles": {
           "amd64": {
             "lockfile": "images/net/debian-packages.amd64.lock",
-            "lockfile_sha256": "8a4c1b90da29036f0dd28f9c73aa2e88c895ce77fff3a8472fe8d1c50bab6325"
+            "lockfile_sha256": "5a8005e424a9fb6b055a7cc85beae7f008fc90b6ae1c9337f4494158ca768849"
           },
           "arm64": {
             "lockfile": "images/net/debian-packages.arm64.lock",
-            "lockfile_sha256": "8a4c1b90da29036f0dd28f9c73aa2e88c895ce77fff3a8472fe8d1c50bab6325"
+            "lockfile_sha256": "14fe502abe3e1bcf7ee7e3027caf1e67a7eeb168f26944f188a39f0c2186e462"
           }
         }
       }
@@ -549,15 +551,15 @@
       }
     },
     "rust": {
-      "version": "1.100.1",
+      "version": "1.101.0",
       "assets": {
         "amd64": {
-          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz",
-          "sha256": "cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea"
+          "url": "https://static.rust-lang.org/dist/2026-12-24/rust-1.101.0-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "1ca5a637c974ee38f38baf6d2bc697d87dc9c221579982d00b44a179f67a8858"
         },
         "arm64": {
-          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz",
-          "sha256": "480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153"
+          "url": "https://static.rust-lang.org/dist/2026-12-24/rust-1.101.0-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "e220bb96590b2916669dc431dda267366907fdedfc5a9e6877cf47cb70e93d17"
         }
       }
     },
