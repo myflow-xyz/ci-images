@@ -88,7 +88,7 @@ ci-ops cleanup logs --lines 20
 ci-ops cleanup plan
 ```
 
-To apply the same policy once, run `ci-ops cleanup run`. The timer checks daily at 03:00 UTC with up to ten minutes of jitter. Images and volumes stay under manual control. [Operations and logs](scripts/ci-utils/docs/maintenance/ci-ops.md) · [Disable and recover](docs/maintenance.md#rollout-and-rollback)
+To apply the same policy once, run `ci-ops cleanup run`. The timer checks daily at 03:00 US Pacific time with up to ten minutes of jitter. Images and volumes stay under manual control. [Operations and logs](scripts/ci-utils/docs/maintenance/ci-ops.md) · [Disable and recover](docs/maintenance.md#rollout-and-rollback)
 
 ## Local image verification
 

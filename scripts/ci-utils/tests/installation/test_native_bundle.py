@@ -88,6 +88,13 @@ class BundleTests(unittest.TestCase):
                              "systemd/ci-docker-maintenance-daily.timer",
                              "systemd/ci-docker-maintenance-daily.service"):
                     self.assertEqual(name in names, "_linux_" in archive.name, name)
+                if "_linux_" in archive.name:
+                    base = archive.name.removesuffix(".tar.gz")
+                    timer = f"{base}/systemd/ci-docker-maintenance-daily.timer"
+                    self.assertIn(
+                        b"OnCalendar=*-*-* 03:00:00 America/Los_Angeles",
+                        tar.extractfile(timer).read().splitlines(),
+                    )
 
     def test_rejects_a_probe_built_for_the_wrong_architecture(self):
         (self.root / "probe-amd64").write_bytes(

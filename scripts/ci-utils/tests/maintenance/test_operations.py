@@ -100,7 +100,7 @@ class OperationsTests(unittest.TestCase):
                 [],
                 0,
                 stdout="LoadState=loaded\nUnitFileState=disabled\nActiveState=inactive\n"
-                "TimersCalendar={ OnCalendar=*-*-* 03:00:00 UTC ; next_elapse=never }\n"
+                "TimersCalendar={ OnCalendar=*-*-* 03:00:00 America/Los_Angeles ; next_elapse=never }\n"
                 "RandomizedDelayUSec=10min\nLastTriggerUSec=\nNextElapseUSecRealtime=\n",
             )
             code, lines = operations.schedule()
@@ -108,7 +108,7 @@ class OperationsTests(unittest.TestCase):
         self.assertIn("Timer: disabled, inactive", lines)
         self.assertIn("Last trigger: unavailable", lines)
         self.assertIn("Next trigger: none", lines)
-        self.assertIn("03:00:00 UTC", lines[1])
+        self.assertIn("03:00:00 America/Los_Angeles", lines[1])
 
     def test_preview_includes_cache_policy_without_host_settings(self):
         sample = '{"event":"cache_plan","age_candidates":3,"budget_may_remove_recent_records":true,"policy":"private"}\n'
