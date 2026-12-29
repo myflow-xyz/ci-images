@@ -338,7 +338,7 @@ def _runner_owner(labels, item, now, running):
             and (not running or re.fullmatch("[a-f0-9]{32}", labels.get("xyz.myflow.ci.job", ""))))
 
 
-def _runner_state(item, labels, state, now):
+def _runner_state(item, labels, state, min_age, now):
     running = state.get("Status") == "running"
     if not _runner_owner(labels, item, now, running):
         return Decision(False, "unconfirmed-runner-owner")
@@ -360,7 +360,8 @@ def _runner_state(item, labels, state, now):
         return Decision(False, "indeterminate-runtime")
     if started >= now - dt.timedelta(hours=24):
         return Decision(False, "runtime-at-most-24h")
-    return Decision(True, "graceful-stop")
+    age = _age(item, min_age, now)
+    return Decision(True, "graceful-stop") if age.eligible else age
 
 
 def container_decision(item, policy, now, *, runner=False):
@@ -378,7 +379,7 @@ def container_decision(item, policy, now, *, runner=False):
         return Decision(False, "infrastructure")
     state = item.get("State")
     if runner and isinstance(state, dict):
-        decision = _runner_state(item, labels, state, now)
+        decision = _runner_state(item, labels, state, policy["container_min_age"], now)
         if decision:
             return decision
     if not isinstance(state, dict) or state.get("Status") not in ("created", "exited"):

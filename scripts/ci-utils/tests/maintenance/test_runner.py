@@ -107,10 +107,10 @@ class RunnerTests(unittest.TestCase):
             choice = cleanup.image_profile(obj, configured(), "runner", {"pressured": True})
             self.assertFalse(choice.eligible)
 
-    def execute(self, items, guard=None):
+    def execute(self, items, guard=None, *, initial=None, **policy):
         inv = Mock()
-        inv.policy = configured(expected_daemon_id="example")
-        inv.objects = {"containers": [running()], "networks": [], "images": []}
+        inv.policy = configured(expected_daemon_id="example", **policy)
+        inv.objects = {"containers": [initial or running()], "networks": [], "images": []}
         inv.inspect.side_effect = items
         inv.engine = self.engine
         report = cleanup.Report()
@@ -122,6 +122,20 @@ class RunnerTests(unittest.TestCase):
         self.engine.verified = True
         self.engine.preflight = Mock()
         self.engine._request = Mock(return_value=None)
+
+    def test_signal_also_requires_configured_creation_age(self):
+        item = running()
+        item["HostConfig"]["AutoRemove"] = True
+        item["State"]["StartedAt"] = (NOW - dt.timedelta(hours=25)).isoformat()
+        for hours in (25, 72):
+            item["Created"] = (NOW - dt.timedelta(hours=hours)).isoformat()
+            self.execute([item, None], initial=item, container_min_age="72h")
+            self.engine._request.assert_not_called()
+
+        item["Created"] = (NOW - dt.timedelta(hours=72, seconds=1)).isoformat()
+        self.execute([item, None], initial=item, container_min_age="72h")
+        self.engine._request.assert_called_once()
+        self.assertIn("signal=SIGTERM", self.engine._request.call_args.args[1])
 
     def test_signal_then_confirm_exit_and_remove_without_volumes(self):
         stopped = running()

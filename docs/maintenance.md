@@ -29,7 +29,7 @@ The packaged service and manual `ci-ops cleanup run` select the `runner` profile
 | MFNet | `org.myflow.mfnet.ci.owner` must match the network-infra repository, numeric run and attempt, and a known job and partition. The declared TTL must be 3600 seconds. |
 | PKI | A matching `xyz.myflow.pki.ci.owner`, repository ID and container name for a history or batch job, with an expired `xyz.myflow.pki.ci.expires-at` timestamp. |
 
-A confirmed orphan must have run for more than 24 hours since its latest start. A daily scan can first detect it near 48 hours, later after downtime or contention. The worker sends only SIGTERM, waits up to ten seconds and reports survivors. It skips ambiguous, conflicting, protected, paused, restart-managed and builder containers. It skips automatic removal with volume mounts. Created or exited containers and unused owned networks keep creation-age checks. Images and volumes are excluded. Default-builder cache eviction follows the configured policy, including the space target below.
+A confirmed orphan must be older than `container_min_age` and must have run for more than 24 hours since its latest start. With the default `24h` minimum, a daily scan can first detect it near 48 hours, later after downtime or contention. The worker sends only SIGTERM, waits up to ten seconds and reports survivors. It skips ambiguous, conflicting, protected, paused, restart-managed and builder containers. It skips automatic removal with volume mounts. Created or exited containers and unused owned networks keep creation-age checks. Images and volumes are excluded. Default-builder cache eviction follows the configured policy, including the space target below.
 
 ### Verify a disposable Debian host
 
