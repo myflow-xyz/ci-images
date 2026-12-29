@@ -17,7 +17,9 @@ Use a dedicated Debian host with systemd, a local rootful Docker 28.x or 29.x se
 3. From a trusted checkout, perform the initial installation with `sudo sh scripts/ci-utils/install.sh --daily-cleanup`. The installer checks the packaged worker with the service restrictions, creates a missing gate once and verifies the runner's access before enabling the timer. It preserves existing records. Failure leaves the previous installation in place. Resolve missing prerequisites on the host and repeat the command.
 4. As `ci-runner`, check `ci-ops cleanup schedule`, `ci-ops cleanup status` and `ci-ops cleanup plan`. Use [ci-ops](../scripts/ci-utils/docs/maintenance/ci-ops.md) for logs and immediate execution. No administrator prompt is needed.
 
-The packaged timer runs at 03:00 US Pacific time (`America/Los_Angeles`) with up to ten minutes of jitter. It follows daylight saving changes independently of the host timezone. A missed run can start when the timer next activates. Installation does not submit a cleanup. The timer leaves the weekly schedule alone. A disabled timer stays disabled on repeat installation.
+The packaged timer runs at 03:00 US Pacific time (`America/Los_Angeles`) with up to ten minutes of jitter. It follows daylight saving changes independently of the host timezone. A missed run can start when the timer next activates. Installation does not submit a cleanup. The timer leaves the weekly schedule alone.
+
+Repeat installation preserves the enabled and active states of the existing timer and socket. If both units are installed and the socket is stopped, the installer still checks the staged worker and skips the live `ci-ops` checks. After restarting the socket, verify access as `ci-runner` using step 4.
 
 ### Runner policy
 

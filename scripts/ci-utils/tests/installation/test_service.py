@@ -3,6 +3,7 @@
 import json
 import os
 import platform
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,8 +16,9 @@ from tests.maintenance.host_fixture import stage_release
 
 
 class ServiceTests(unittest.TestCase):
-    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0, "requires Linux root")
-    def test_failed_final_gate_sync_restores_previous_installation(self):
+    def stage_installation(self):
+        if sys.platform != "linux" or os.geteuid() != 0:
+            self.skipTest("requires Linux root")
         root = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
         prefix = root / "prefix"
         units = root / "units"
@@ -40,6 +42,33 @@ class ServiceTests(unittest.TestCase):
         self.enterContext(patch.object(service, "check_worker"))
         templates = {timer: template, units / service.SOCKET: template}
         self.enterContext(patch.object(service, "prepare", return_value=templates))
+        activate.activate(prefix, "1.0.0", arch, "a" * 64, report=False)
+        return prefix, arch, gate
+
+    def test_reinstall_preserves_stopped_dispatch_and_checks_active_socket(self):
+        prefix, arch, _ = self.stage_installation()
+        (service.UNITS / service.SOCKET).write_text("old socket")
+        states = {service.TIMER: "inactive", service.SOCKET: "inactive"}
+        probes = []
+
+        def run(*args, check=True):
+            if args[:2] == ("systemctl", "show"):
+                return subprocess.CompletedProcess(args, 0, stdout=states[args[2]] + "\n")
+            if args[0] == "/usr/sbin/runuser":
+                self.assertEqual(states[service.SOCKET], "active", "probed a stopped socket")
+                probes.append(args[-1])
+            else:
+                self.assertEqual(args, ("systemctl", "daemon-reload"))
+
+        with patch.object(service, "run", run), patch("builtins.print"):
+            service.configure(activate.activate, prefix, "1.0.0", arch, "a" * 64)
+            service.check_worker.assert_called_once()
+            states[service.SOCKET] = "active"
+            service.configure(activate.activate, prefix, "1.0.0", arch, "a" * 64)
+        self.assertEqual(probes, ["status", "schedule", "logs", "plan"])
+
+    def test_failed_final_gate_sync_restores_previous_installation(self):
+        prefix, arch, gate = self.stage_installation()
 
         def run(*args, check=True):
             if args[:2] == ("systemctl", "disable"):
@@ -47,7 +76,6 @@ class ServiceTests(unittest.TestCase):
                 with self.assertRaises(service.GateError), gate.job(wait_seconds=0.01):
                     self.fail("job admitted during installation rollback")
 
-        activate.activate(prefix, "1.0.0", arch, "a" * 64, report=False)
         current = prefix / "libexec/ci-utils/current"
         previous = current.resolve()
         sync = gate._sync_directory
@@ -69,8 +97,8 @@ class ServiceTests(unittest.TestCase):
         for command in (previous / "bin").iterdir():
             self.assertTrue((prefix / "bin" / command.name).samefile(command))
         self.assertEqual(list(previous.parent.iterdir()), [previous])
-        self.assertEqual(timer.read_text(), "old timer")
-        self.assertFalse((units / service.SOCKET).exists())
+        self.assertEqual((service.UNITS / service.TIMER).read_text(), "old timer")
+        self.assertFalse((service.UNITS / service.SOCKET).exists())
         commands.assert_any_call("systemctl", "disable", "--now", service.SOCKET, check=False)
         with gate.job(wait_seconds=0.1) as job:
             job.complete()

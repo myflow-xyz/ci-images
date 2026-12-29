@@ -249,6 +249,10 @@ def configure(activate, prefix, version, arch, digest):
     new = [name for name in (SOCKET, TIMER) if not (UNITS / name).exists()]
     if not (UNITS / SOCKET).exists() and os.path.lexists("/run/ci-ops-cleanup.sock"):
         raise ValueError("refusing to replace an existing cleanup socket")
+    # Only a repeat install can preserve a stopped socket without live runner checks.
+    preserve_stopped_socket = not new and run(
+        "systemctl", "show", SOCKET, "--property=ActiveState", "--value"
+    ).stdout.strip() == "inactive"
     new_gate = not gate.directory.exists()
     if new_gate:
         # Publish a fully initialized gate, never a half-built set of locks.
@@ -273,7 +277,8 @@ def configure(activate, prefix, version, arch, digest):
                         shutil.copyfile(template, target)
                         os.replace(target, path)
                 run("systemctl", "daemon-reload")
-                installation.enter_context(activate_units(prefix, new))
+                if not preserve_stopped_socket:
+                    installation.enter_context(activate_units(prefix, new))
             finally:
                 lease.complete()
     except BaseException:
@@ -281,7 +286,10 @@ def configure(activate, prefix, version, arch, digest):
             remove_unused_gate(gate)
         raise
     print(f"Installed ci-utils {version} (linux/{arch}) with daily cleanup for ci-runner.")
-    print("Check the timer with ci-ops cleanup schedule.")
+    if preserve_stopped_socket:
+        print("The cleanup socket remains stopped. Skipped live ci-runner access checks.")
+    else:
+        print("Check the timer with ci-ops cleanup schedule.")
 
 
 def install(*args):
