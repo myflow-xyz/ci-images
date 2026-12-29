@@ -392,7 +392,15 @@ def same_run(before, after):
 def graceful_exit(inventory, item, guard, now, report):
     engine = inventory.engine
     identifier = item["Id"]
-    engine.terminate(identifier, guard.check)
+
+    def check_signal():
+        guard.check()
+        # Reserve the grace period and one Docker operation before committing to a stop.
+        if engine.deadline - time.monotonic() <= GRACE_SECONDS + engine.operation_timeout:
+            report.action("skip", "containers", identifier, reason="insufficient-run-time")
+            raise Failure(5, "insufficient run time for another graceful stop")
+
+    engine.terminate(identifier, check_signal)
     report.action("signaled", "containers", identifier)
     deadline = time.monotonic() + GRACE_SECONDS
     while True:

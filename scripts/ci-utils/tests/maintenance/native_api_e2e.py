@@ -83,6 +83,20 @@ class NativeAdmission(unittest.TestCase):
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
         self.assertFalse(list((self.root / "gate").glob("worker-*.jsonl")))
 
+    def test_short_run_defers_signal_and_reopens_admission(self):
+        from tests.maintenance.test_runner import running
+
+        policy = json.loads(self.policy.read_text())
+        policy.update(pressure={"reserve_bytes": 1}, timeouts={"operation": "2s", "run": "4s"})
+        self.policy.write_text(json.dumps(policy))
+        self.api.objects["containers"][CID].update(running())
+        self.api.routes[("POST", f"/v1.48/containers/{CID}/kill?signal=SIGTERM")] = (204, b"")
+        events = self.invoke("apply", "--profile", "runner", status=5)
+        self.assertTrue(any(e.get("reason") == "insufficient-run-time" for e in events))
+        self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
+        self.assertTrue(events[-1]["completion_known"])
+        self.assertIsNone(self.invoke("status")[0]["maintenance"])
+
     def test_runner_rechecks_admission_and_confirms_exit_before_removing(self):
         from tests.maintenance.test_runner import running
 

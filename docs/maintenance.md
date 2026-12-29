@@ -33,6 +33,8 @@ The packaged service and manual `ci-ops cleanup run` select the `runner` profile
 
 A confirmed orphan must be older than `container_min_age` and must have run for more than 24 hours since its latest start. With the default `24h` minimum, a daily scan can first detect it near 48 hours, later after downtime or contention. The worker sends only SIGTERM, waits up to ten seconds and reports survivors. It skips ambiguous, conflicting, protected, paused, restart-managed and builder containers. It skips automatic removal with volume mounts. Created or exited containers and unused owned networks keep creation-age checks. Images and volumes are excluded. Default-builder cache eviction follows the configured policy, including the space target below.
 
+Before each SIGTERM, the worker reserves ten seconds plus one configured Docker operation timeout. If the remaining run time is insufficient, it stops the batch with a partial failure (exit 5) and leaves the next container running. An uncertain Docker request still requires reconciliation.
+
 ### Verify a disposable Debian host
 
 Use an isolated test daemon with the label `ci-utils-test=isolated-debian`, a protected container and no eligible resources. After installing the service, a test administrator can run `CI_UTILS_TEST_DAEMON=<verified-daemon-id> python3 -B -m unittest tests.installation.debian_service_e2e` from `scripts/ci-utils`. The test submits real cleanup requests, checks the inventory, and temporarily changes the timer calendar under `/run` to test scheduled and missed runs. Keep this test off shared and production hosts.
