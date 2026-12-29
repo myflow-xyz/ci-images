@@ -1,0 +1,107 @@
+"""Only the five reviewed requests may reach the system service."""
+
+import socket
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from lib.maintenance import operations
+
+
+class OperationsTests(unittest.TestCase):
+    def test_only_fixed_requests_and_bounded_logs(self):
+        for command in ("status", "schedule", "plan", "run", "logs 50", "logs 4 follow"):
+            self.assertEqual(operations.parse_request(command), command.split())
+        for command in (
+            "",
+            "run --force",
+            "start arbitrary",
+            "plan --config /tmp/x",
+            "logs 1 --unit=other",
+            "logs -1",
+            "logs 0",
+            "logs 10001",
+            "logs 1\nrun",
+        ):
+            with self.assertRaises(ValueError, msg=command):
+                operations.parse_request(command)
+
+    def test_client_distinguishes_missing_service_and_denied_access(self):
+        for error, message in [(PermissionError(), "denied"), (FileNotFoundError(), "installed")]:
+            with (
+                patch.object(socket.socket, "connect", side_effect=error),
+                patch("sys.stderr.write") as output,
+            ):
+                self.assertNotEqual(operations.main(["cleanup", "status"]), 0)
+                self.assertIn(message, str(output.call_args_list))
+
+    def test_manual_execution_cannot_change_schedule(self):
+        with patch.object(subprocess, "run") as command:
+            command.return_value = subprocess.CompletedProcess(
+                [], 4, stdout='{"event":"host_error","message":"busy"}\n'
+            )
+            code, lines = operations.maintenance("run")
+        self.assertEqual(code, 4)
+        self.assertIn("busy", "".join(lines))
+        self.assertEqual(command.call_count, 1)
+        self.assertEqual(
+            command.call_args.args[0][1:], ["apply", "--profile", "runner", "--wait", "1s"]
+        )
+
+    def test_disabled_timer_keeps_its_persistent_last_trigger(self):
+        with (
+            patch.object(operations, "read") as read,
+            patch("os.path.getmtime", return_value=1735689600),
+        ):
+            read.return_value = subprocess.CompletedProcess(
+                [],
+                0,
+                stdout="LoadState=loaded\nUnitFileState=disabled\nActiveState=inactive\n"
+                "TimersCalendar={ OnCalendar=*-*-* 03:00:00 UTC ; next_elapse=never }\n"
+                "RandomizedDelayUSec=10min\nLastTriggerUSec=\nNextElapseUSecRealtime=\n",
+            )
+            code, lines = operations.schedule()
+        self.assertEqual(code, 0)
+        self.assertIn("Last trigger: 2025-01-01 00:00:00 UTC", lines)
+
+    def test_missing_disabled_and_never_triggered_timer(self):
+        with (
+            patch.object(operations, "read") as read,
+            patch("os.path.getmtime", side_effect=FileNotFoundError),
+        ):
+            read.return_value = subprocess.CompletedProcess([], 1, stdout="LoadState=not-found\n")
+            self.assertEqual(operations.schedule()[0], 1)
+            read.return_value = subprocess.CompletedProcess(
+                [],
+                0,
+                stdout="LoadState=loaded\nUnitFileState=disabled\nActiveState=inactive\n"
+                "TimersCalendar={ OnCalendar=*-*-* 03:00:00 UTC ; next_elapse=never }\n"
+                "RandomizedDelayUSec=10min\nLastTriggerUSec=\nNextElapseUSecRealtime=\n",
+            )
+            code, lines = operations.schedule()
+        self.assertEqual(code, 0)
+        self.assertIn("Timer: disabled, inactive", lines)
+        self.assertIn("Last trigger: never", lines)
+        self.assertIn("Next trigger: none", lines)
+        self.assertIn("03:00:00 UTC", lines[1])
+
+    def test_preview_includes_cache_policy_without_host_settings(self):
+        sample = '{"event":"cache_plan","age_candidates":3,"budget_may_remove_recent_records":true,"policy":"private"}\n'
+        with patch.object(subprocess, "run") as command:
+            command.return_value = subprocess.CompletedProcess([], 0, stdout=sample)
+            code, lines = operations.maintenance("plan")
+        self.assertEqual(code, 0)
+        self.assertIn('"age_candidates": 3', lines[0])
+        self.assertIn('"budget_may_remove_recent_records": true', lines[0])
+        self.assertNotIn("private", lines[0])
+
+    def test_preview_uses_same_policy_and_reports_reasons(self):
+        sample = '{"event":"decision","kind":"containers","reason":"protected"}\n'
+        with patch.object(subprocess, "run") as command:
+            command.return_value = subprocess.CompletedProcess([], 0, stdout=sample)
+            code, lines = operations.maintenance("plan")
+        self.assertEqual(code, 0)
+        self.assertIn("protected", "".join(lines))
+        self.assertEqual(
+            command.call_args.args[0][1:], ["plan", "--profile", "runner", "--wait", "1s"]
+        )

@@ -1,0 +1,17 @@
+# ci-ops cleanup
+
+After [Debian runner setup](../../../../docs/maintenance.md#debian-runner-setup), run these commands as `ci-runner` without elevation. Run `ci-ops cleanup --help` offline.
+
+| Command | Result |
+| --- | --- |
+| `ci-ops cleanup status` | Current activity, job count, unresolved work and last recorded cleanup result. |
+| `ci-ops cleanup schedule` | Timer state, daily calendar, previous trigger and next trigger. Times include the timezone. |
+| `ci-ops cleanup logs` | Last 50 cleanup entries. Use `--lines 20` to change the count or `--follow` to stream. |
+| `ci-ops cleanup plan` | Read-only inventory with candidates and exclusions. Active jobs and resources can change after preview. |
+| `ci-ops cleanup run` | One guarded cleanup. Wait for the result. The timer schedule stays unchanged. |
+
+Only `run` changes Docker resources. It uses the same runner profile as the timer. A busy gate defers cleanup. Check status before retrying. If completion is uncertain, follow [recovery](../../../../docs/maintenance.md#reconcile-uncertain-completion). Missing service access, failed requests and incomplete cleanup return nonzero. A successful run may have no eligible resources.
+
+The installer checks the runner account through a local systemd socket. The service checks the connecting UID and accepts only these operations. It reads the cleanup journal without granting access to the rest of the system journal. Status, schedule and logs remain available if Docker stops.
+
+Run `(cd scripts && shellspec ci-utils/tests/maintenance/ci-ops_spec.sh)` from the repository root.

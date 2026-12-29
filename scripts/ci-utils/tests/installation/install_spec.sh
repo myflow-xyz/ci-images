@@ -10,7 +10,7 @@ The error should include 'Bash >= 5.0'
 The error should include 'missing'
 The path "$SHELLSPEC_TMPBASE/missing-bash" should not be exist
 End
-It 'requires a pinned numeric release'
+It 'rejects a nonnumeric explicit version'
 When run "$installer" latest --prefix "$SHELLSPEC_TMPBASE/unpinned"
 The status should be failure
 The error should include 'X.Y.Z'

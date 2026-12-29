@@ -24,7 +24,7 @@ def verify_probe(path, arch):
         )
 
 
-def activate(prefix, version, arch, digest, user_directory=None):
+def activate(prefix, version, arch, digest, user_directory=None, *, report=True):
     bundle = Path(__file__).resolve().parents[2]
     build = json.loads((bundle / "lib/build.json").read_text())
     if (build.get("os", "linux"), build["version"], build["arch"]) != (
@@ -85,9 +85,10 @@ def activate(prefix, version, arch, digest, user_directory=None):
                     os.replace(pending, link)
     finally:
         os.close(lock)
-    print(
-        f"Installed ci-utils {version} ({sys.platform}/{arch}, revision {build['revision']}) in {public}"
-    )
+    if report:
+        print(
+            f"Installed ci-utils {version} ({sys.platform}/{arch}, revision {build['revision']}) in {public}"
+        )
     if sys.platform == "darwin" and str(public) not in os.get_exec_path():
         print(
             "Add this line to your shell startup file and run it in your current shell."
@@ -96,4 +97,10 @@ def activate(prefix, version, arch, digest, user_directory=None):
 
 
 if __name__ == "__main__":
-    activate(Path(sys.argv[1]), *sys.argv[2:])
+    if sys.argv[5:] == ["--daily-cleanup"]:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from lib.installation.service import install
+
+        install(activate, Path(sys.argv[1]), *sys.argv[2:5])
+    else:
+        activate(Path(sys.argv[1]), *sys.argv[2:])
