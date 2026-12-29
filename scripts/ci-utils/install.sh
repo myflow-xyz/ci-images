@@ -76,6 +76,31 @@ download() {
 		--output "$1" "$2"
 }
 
+cancel_install() {
+	trap '' HUP INT TERM
+	local child=${!:-}
+	if [[ -n $child ]]; then
+		kill -s "$1" "$child" 2>/dev/null || true
+		wait "$child" || true
+	fi
+	exit "$2"
+}
+
+run_installer() {
+	if ! "$daily"; then
+		"$@"
+		return
+	fi
+	# Bash can run traps during wait. Keep staging until the child finishes rollback.
+	trap 'cancel_install HUP 129' HUP
+	# Background shells can inherit an ignored SIGINT.
+	trap 'cancel_install TERM 130' INT
+	trap 'cancel_install TERM 143' TERM
+	"$@" &
+	wait "$!"
+	trap - HUP INT TERM
+}
+
 # Resolve once, then hand the pinned version to the installer from that release.
 if [[ -z $version ]]; then
 	download "$work/release.json" https://api.github.com/repos/myflow-xyz/ci-images/releases/latest
@@ -92,7 +117,7 @@ print(tag)
 ' "$work/release.json") || fail 'cannot identify the latest stable CI Utils release'
 	[[ $tag == v* && ${tag#v} =~ $stable ]] || fail 'expected a stable vX.Y.Z release'
 	download "$work/install.sh" "https://raw.githubusercontent.com/myflow-xyz/ci-images/$tag/scripts/ci-utils/install.sh"
-	sh "$work/install.sh" "${tag#v}" "${options[@]}"
+	run_installer sh "$work/install.sh" "${tag#v}" "${options[@]}"
 	exit 0
 fi
 runner="$(uname -s)/$(uname -m)"
@@ -152,10 +177,10 @@ done <"$work/$sums"
 	printf '%s  %s\n' "$digest" "$archive" | "${checksum[@]}" --check --status || fail "checksum mismatch for $archive"
 	tar --no-same-owner -xzf "$archive"
 	[[ -f $base/lib/installation/activate.py ]] || fail "archive does not contain the expected version $version and architecture $arch"
-	if "$daily"; then
-		[[ -f $base/lib/installation/service.py ]] || fail 'this release does not support daily cleanup'
-		user_directory=(--daily-cleanup)
-	fi
-	python3 -IB "$base/lib/installation/activate.py" "$prefix" "$version" "$arch" "$digest" "${user_directory[@]}"
 )
+if "$daily"; then
+	[[ -f $work/$base/lib/installation/service.py ]] || fail 'this release does not support daily cleanup'
+	user_directory=(--daily-cleanup)
+fi
+run_installer python3 -IB "$work/$base/lib/installation/activate.py" "$prefix" "$version" "$arch" "$digest" "${user_directory[@]}"
 CI_UTILS_INSTALL

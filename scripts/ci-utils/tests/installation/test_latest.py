@@ -1,10 +1,17 @@
 """Exercise the unversioned installer without access to a registry."""
 
+import hashlib
 import os
+import platform
+import signal
 import subprocess
+import tarfile
 import tempfile
+import time
 import unittest
 from pathlib import Path
+
+from tests.maintenance.host_fixture import stage_release
 
 INSTALL = Path(__file__).resolve().parents[2] / "install.sh"
 
@@ -82,3 +89,80 @@ esac
         self.assertNotEqual(self.install("1.2.3").returncode, 0)
         self.assertIn("/releases/download/v1.2.3/", self.calls.read_text())
         self.assertNotIn("latest", self.calls.read_text())
+
+    @unittest.skipUnless(
+        os.geteuid() == 0 and Path("/etc/debian_version").exists(), "requires Debian root"
+    )
+    def test_cancelling_public_installer_waits_for_daily_rollback(self):
+        arch = "amd64" if platform.machine() == "x86_64" else "arm64"
+        base = f"ci-utils_1.2.3_linux_{arch}"
+        entry = stage_release(self.root)
+        # Use the real unit activation and rollback paths with a controlled runner probe.
+        entry.with_name("activate.py").write_text("""
+import os, sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from lib.installation import service
+
+root = Path(os.environ["ASSETS"])
+def run(*args, check=True):
+    if args[-1] == "plan":
+        (root / "ready").touch()
+        deadline = time.monotonic() + 5
+        while not (root / "finish-plan").exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+    if args[1] == "disable" and args[-1] == service.SOCKET:
+        (root / "rolled-back").write_text(str(Path(__file__).resolve(strict=True)))
+
+service.run = run
+try:
+    with service.termination_checks() as check:
+        with service.activate_units(root, [service.SOCKET, service.TIMER], check):
+            (root / "committed").touch()
+except InterruptedError:
+    sys.exit(2)
+""")
+        archive = self.root / (base + ".tar.gz")
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.add(entry.parents[2], arcname=base)
+        (self.root / "ci-utils_1.2.3_SHA256SUMS").write_text(
+            f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n"
+        )
+        (self.root / "install.sh").symlink_to(INSTALL)
+        (self.root / "curl").write_text("""#!/bin/sh
+while [ "$1" != --output ]; do shift || exit 21; done
+case "$3" in
+  */latest) echo '{"tag_name":"v1.2.3"}' >"$2" ;;
+  *) cp "$ASSETS/${3##*/}" "$2" ;;
+esac
+""")
+        env = {**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}", "ASSETS": str(self.root)}
+        ready = self.root / "ready"
+        finish = self.root / "finish-plan"
+        rollback = self.root / "rolled-back"
+        pinned = ("1.2.3", "--from-dir", self.root)
+        for options, signum in (
+            (pinned, signal.SIGTERM),
+            ((), signal.SIGTERM),
+            ((), signal.SIGHUP),
+            ((), signal.SIGINT),
+        ):
+            with self.subTest(options=options, signum=signum):
+                ready.unlink(missing_ok=True)
+                finish.unlink(missing_ok=True)
+                rollback.unlink(missing_ok=True)
+                with subprocess.Popen(["sh", INSTALL, *options, "--daily-cleanup"], env=env) as child:
+                    try:
+                        deadline = time.monotonic() + 10
+                        while not ready.exists() and child.poll() is None and time.monotonic() < deadline:
+                            time.sleep(0.01)
+                        self.assertTrue(ready.exists())
+                        child.send_signal(signum)
+                        with self.assertRaises(subprocess.TimeoutExpired):
+                            child.wait(timeout=0.1)
+                    finally:
+                        finish.touch()
+                    self.assertNotEqual(child.wait(timeout=5), 0)
+                self.assertTrue(rollback.exists(), "installer exited before rollback")
+                self.assertFalse(Path(rollback.read_text()).exists(), "staging leaked")
+                self.assertFalse((self.root / "committed").exists())

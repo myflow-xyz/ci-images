@@ -21,7 +21,7 @@ The packaged timer runs at 03:00 US Pacific time (`America/Los_Angeles`) with up
 
 Repeat installation preserves the enabled and active states of the existing timer and socket. If both units are installed and the socket is stopped, the installer still checks the staged worker and skips the live `ci-ops` checks. After restarting the socket, verify access as `ci-runner` using step 4.
 
-During activation, the installer handles SIGTERM, SIGHUP and SIGINT at safe points. It lets the current command finish or time out before rolling back. Wait for the installer to exit before retrying.
+To cancel a pinned or latest `--daily-cleanup` installation during activation, send SIGTERM, SIGHUP or SIGINT to the installer process. It forwards cancellation to the active child and waits for rollback before removing staged files and exiting. The current command may need to finish or time out. Wait for the installer to exit before retrying.
 
 ### Runner policy
 
