@@ -36,13 +36,20 @@ def package(version, revision, probes, output, platforms=PLATFORMS):
             for source in SUITE.glob(pattern)
             if system == "linux"
             or not (
-                source.name.startswith("ci_docker_") or source.name == "file_cache.py"
+                source.name.startswith("ci_docker_") or source.name in ("file_cache.py", "operations.py", "service.py")
             )
         }
         files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
         if system == "linux":
             probe = probes / f"probe-{arch}"
             verify_probe(probe, arch)
+            for unit in (SUITE / "systemd").iterdir():
+                if unit.suffix in (".service", ".socket"):
+                    files["systemd/" + unit.name] = unit.read_bytes()
+            timer = "ci-docker-maintenance-daily.timer"
+            files["systemd/" + timer] = (SUITE / "examples/maintenance" / timer).read_bytes().replace(
+                b"ci-docker-maintenance@daily.service", b"ci-docker-maintenance-daily.service"
+            )
             files["lib/maintenance/ci-buildkit-probe"] = probe.read_bytes()
         files["lib/build.json"] = (
             json.dumps(

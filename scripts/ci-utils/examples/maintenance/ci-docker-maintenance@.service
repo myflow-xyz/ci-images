@@ -2,10 +2,10 @@
 Description=Guarded CI Docker maintenance (%i)
 Requisite=docker.service
 After=docker.service
-ConditionPathIsSocket=/var/run/docker.sock
 
 [Service]
 Type=oneshot
+ExecStartPre=/usr/bin/test -S /var/run/docker.sock
 User=root
 Group=root
 # Replace with the numeric job_gid from the reviewed host.json.

@@ -1,5 +1,7 @@
 # ci-docker-maintenance
 
+The packaged Debian service uses the separate [runner profile](../../../../docs/maintenance.md#runner-policy). Use [ci-ops cleanup](ci-ops.md) for daily operations as `ci-runner`. The manual profiles below keep their existing behavior.
+
 Coordinate complete runner jobs and guarded Docker maintenance on a local Linux daemon. Set `--config PATH` before the subcommand to override `/etc/ci-utils/host.json`. The settings name a separate root-owned cleanup policy, the daemon participants, their shared group, the Docker CLI, storage roots and the persistent gate. Review and provision these paths as administrator. [Host and service templates](../../examples/maintenance/)
 
 ```bash
@@ -14,7 +16,7 @@ sudo ci-docker-maintenance apply --profile daily --wait 15m
 | `init`, `status` | Initialize a new gate once as root. Status reads job and maintenance records. Preserve existing gates across upgrades. |
 | `job --participant NAME -- COMMAND ...` | Hold shared admission through all Docker work and teardown. `--wait` defaults to `15m` and `--timeout` to `12h`. Jobs require membership in the reviewed group and a configured capacity reserve. |
 | `job-complete` | The admitted job calls this after its children and daemon operations finish. It writes a completion receipt. Existing hooks can use `/usr/local/libexec/ci-utils/ci-docker-maintenance`. |
-| `check`, `plan`, `apply` | Run an administrator-owned worker from the verified release. `--profile` defaults to `daily` and also accepts `weekly`. Apply waits up to `--wait` (default `15m`) for exclusive admission. |
+| `check`, `plan`, `apply` | Run an administrator-owned worker from the verified release. `--profile` defaults to `daily` and also accepts `weekly` and `runner`. Apply waits up to `--wait` (default `15m`) for exclusive admission. |
 | `remove-images` | Preview retirement. Optional `--versions X.Y.Z[,X.Y.Z]` selects tags. `--apply` requires exclusive admission. `--wait` defaults to `15m`. |
 | `reconcile --record-id ID --evidence FILE` | As root, verify current evidence for one unresolved job or maintenance run. Persist the audit before reopening admission. |
 

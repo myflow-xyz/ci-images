@@ -86,6 +86,7 @@ class LeaseServer:
                             and state is not None
                             and state["id"] == owner.lease.id
                             and state["phase"] == "active"
+                            and (owner.expected["profile"] != "runner" or not owner.gate._jobs())
                             and held.st_ino == lock.st_ino
                             and held.st_dev == lock.st_dev
                         )

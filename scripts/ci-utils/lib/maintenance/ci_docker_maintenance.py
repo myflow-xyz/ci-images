@@ -229,6 +229,17 @@ def native_result(child, output, server, timeout):
 def maintain(settings, policy, operation, profile, wait_seconds, selected=None):
     if os.geteuid() != 0:
         raise GateError(2, "maintenance requires the native host administrator")
+    if profile == "runner":
+        for key in ("container_min_age", "network_min_age"):
+            if duration(policy[key]) < 86400:
+                raise GateError(2, f"runner policy requires {key} of at least 24h")
+        if policy["pressure"]["reserve_bytes"] is None:
+            raise GateError(2, "runner policy requires a reviewed capacity reserve")
+        if any(
+            "REPLACE_WITH" in value
+            for value in [settings["admission_evidence"], *settings["participants"]]
+        ):
+            raise GateError(2, "runner policy needs reviewed job lifecycle evidence")
     gate = Gate(settings["gate_directory"])
     gate._validate()
     engine = Engine(policy["endpoint"])
@@ -272,6 +283,8 @@ def maintain(settings, policy, operation, profile, wait_seconds, selected=None):
                 try:
                     storage = measure(info, settings["storage"], run_id)
                 except GateError:
+                    if profile == "runner":
+                        raise
                     storage = None
                 snapshot(root / "policy.json", policy)
                 snapshot(root / "storage.json", storage)
@@ -385,7 +398,7 @@ def arguments(argv):
     job.add_argument("command", nargs=argparse.REMAINDER)
     for operation in ("check", "plan", "apply"):
         command = sub.add_parser(operation)
-        command.add_argument("--profile", choices=("daily", "weekly"), default="daily")
+        command.add_argument("--profile", choices=("daily", "weekly", "runner"), default="daily")
         command.add_argument("--wait", default="15m")
     retirement = sub.add_parser("remove-images")
     retirement.add_argument("--versions", help="omit to keep the latest local versions")
