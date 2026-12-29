@@ -42,30 +42,34 @@ def run(*args, check=True):
 
 
 @contextlib.contextmanager
-def rollback_files(paths, release):
+def rollback_files(release):
     new_release = not release.exists()
-    with tempfile.TemporaryDirectory() as tmp:
-        backups = {}
-        for path in paths:
-            backup = Path(tmp) / str(len(backups))
+    with contextlib.ExitStack() as staging:
+        changed = []
+
+        def replace(source, path):
+            backup = None
             if os.path.lexists(path):
-                shutil.copy2(path, backup, follow_symlinks=False)
-            backups[path] = backup
+                # Retain the original inode, including ownership and access controls.
+                directory = staging.enter_context(tempfile.TemporaryDirectory(dir=path.parent))
+                backup = Path(directory) / "original"
+                os.link(path, backup, follow_symlinks=False)
+            os.replace(source, path)
+            changed.append((path, backup))
+
         try:
-            yield
+            yield replace
         except BaseException:
-            for path, backup in reversed(list(backups.items())):
-                if os.path.lexists(backup):
-                    with tempfile.TemporaryDirectory(dir=path.parent) as root:
-                        target = Path(root) / "restore"
-                        shutil.copy2(backup, target, follow_symlinks=False)
-                        os.replace(target, path)
+            for path, backup in reversed(changed):
+                if backup is not None:
+                    os.replace(backup, path)
                 else:
                     path.unlink(missing_ok=True)
             # Never delete a release if restoring the previous selection failed.
             if new_release:
                 shutil.rmtree(release, ignore_errors=True)
-            run("systemctl", "daemon-reload", check=False)
+            if changed:
+                run("systemctl", "daemon-reload", check=False)
             raise
 
 
@@ -265,11 +269,6 @@ def configure(activate, prefix, version, arch, digest):
     (bundle / "lib/archive.sha256").write_text(digest + "\n")
     install_dir = next(path for path in release.parents if path.is_dir())
     check_worker(bundle, settings, gate, install_dir)
-    links = [
-        private / "current",
-        private / "ci-docker-maintenance",
-        *(prefix / "bin" / item.name for item in (bundle / "bin").iterdir()),
-    ]
     new = [name for name in (SOCKET, TIMER) if not (UNITS / name).exists()]
     if not (UNITS / SOCKET).exists() and os.path.lexists("/run/ci-ops-cleanup.sock"):
         raise ValueError("refusing to replace an existing cleanup socket")
@@ -292,13 +291,13 @@ def configure(activate, prefix, version, arch, digest):
                     check_cancelled()
                     # Retain the activity lock through rollback even if the final sync fails.
                     installation.callback(os.close, os.dup(lease.descriptor))
-                    installation.enter_context(rollback_files([*links, *units], release))
-                    activate(prefix, version, arch, digest, report=False)
+                    replace = installation.enter_context(rollback_files(release))
+                    activate(prefix, version, arch, digest, report=False, replace=replace)
                     for path, template in units.items():
                         with tempfile.TemporaryDirectory(dir=UNITS) as staging:
                             target = Path(staging) / path.name
                             shutil.copyfile(template, target)
-                            os.replace(target, path)
+                            replace(target, path)
                     check_cancelled()
                     run("systemctl", "daemon-reload")
                     if not preserve_stopped_socket:

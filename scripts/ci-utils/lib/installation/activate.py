@@ -24,7 +24,7 @@ def verify_probe(path, arch):
         )
 
 
-def activate(prefix, version, arch, digest, user_directory=None, *, report=True):
+def activate(prefix, version, arch, digest, user_directory=None, *, report=True, replace=os.replace):
     bundle = Path(__file__).resolve().parents[2]
     build = json.loads((bundle / "lib/build.json").read_text())
     if (build.get("os", "linux"), build["version"], build["arch"]) != (
@@ -48,16 +48,13 @@ def activate(prefix, version, arch, digest, user_directory=None, *, report=True)
         fcntl.flock(lock, fcntl.LOCK_EX)
         with tempfile.TemporaryDirectory(dir=private) as stage:
             staging = Path(stage)
-            if not release.exists():
-                tree = staging / "bundle"
-                shutil.copytree(bundle, tree)
-                (tree / "lib/archive.sha256").write_text(digest + "\n")
-                tree.rename(release)
+            installed = release.exists()
+            commands = (release if installed else bundle) / "bin"
             current_bin = Path(os.path.relpath(private.resolve() / "current/bin", public.resolve()))
             old_bin = Path(os.path.relpath(private / "current/bin", public))
             links = {
                 public / cmd.name: current_bin / cmd.name
-                for cmd in (release / "bin").iterdir()
+                for cmd in commands.iterdir()
             }
             if sys.platform == "linux":
                 links[private / "ci-docker-maintenance"] = Path(
@@ -72,6 +69,11 @@ def activate(prefix, version, arch, digest, user_directory=None, *, report=True)
                             and os.readlink(link) == str(old_bin / link.name)):
                         continue
                     sys.exit(f"ci-utils: public command path already in use: {link}")
+            if not installed:
+                tree = staging / "bundle"
+                shutil.copytree(bundle, tree)
+                (tree / "lib/archive.sha256").write_text(digest + "\n")
+                tree.rename(release)
             for link, target in [
                 (private / "current", release.relative_to(private)),
                 *links.items(),
@@ -82,7 +84,7 @@ def activate(prefix, version, arch, digest, user_directory=None, *, report=True)
                 with tempfile.TemporaryDirectory(dir=link.parent) as temp:
                     pending = Path(temp) / "link"
                     pending.symlink_to(target)
-                    os.replace(pending, link)
+                    replace(pending, link)
     finally:
         os.close(lock)
     if report:

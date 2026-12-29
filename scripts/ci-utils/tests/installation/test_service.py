@@ -68,6 +68,39 @@ class ServiceTests(unittest.TestCase):
             service.configure(activate.activate, prefix, "1.0.0", arch, "a" * 64)
         self.assertEqual(probes, ["status", "schedule", "logs", "plan"])
 
+    def test_failed_plan_preserves_group_access_to_regular_adapter(self):
+        prefix, arch, _ = self.stage_installation()
+        adapter = prefix / "libexec/ci-utils/ci-docker-maintenance"
+        adapter.unlink()
+        adapter.write_text("old adapter")
+        os.chown(adapter, 0, 2001)
+        adapter.chmod(0o750)
+        before = adapter.stat()
+
+        def run(*args, check=True):
+            if args[-1] == "plan":
+                raise ValueError("plan failed")
+
+        with patch.object(service, "run", run), self.assertRaisesRegex(ValueError, "plan failed"):
+            service.configure(activate.activate, prefix, "1.0.0", arch, "b" * 64)
+
+        self.assertEqual(adapter.stat().st_gid, 2001)
+        self.assertTrue(os.path.samestat(before, adapter.stat()))
+        self.assertEqual(adapter.stat().st_mode, before.st_mode)
+
+    def test_public_command_collision_leaves_the_existing_file_untouched(self):
+        prefix, arch, _ = self.stage_installation()
+        command = prefix / "bin/ci-utils"
+        command.unlink()
+        command.write_text("operator command")
+        os.chown(command, 0, 2001)
+        before = command.stat()
+        with patch.object(service, "run") as run, self.assertRaisesRegex(SystemExit, "already in use"):
+            service.configure(activate.activate, prefix, "1.0.0", arch, "b" * 64)
+        run.assert_not_called()
+        self.assertEqual(command.stat().st_gid, 2001)
+        self.assertTrue(os.path.samestat(before, command.stat()))
+
     def test_failed_final_gate_sync_restores_previous_installation(self):
         prefix, arch, gate = self.stage_installation()
 
@@ -153,8 +186,10 @@ class ServiceTests(unittest.TestCase):
                 raise ValueError("plan failed")
 
         def install():
-            with service.rollback_files([socket_unit], root / "release"):
-                socket_unit.write_text("RemoveOnStop=yes\n")
+            with service.rollback_files(root / "release") as replace:
+                pending = root / "pending"
+                pending.write_text("RemoveOnStop=yes\n")
+                replace(pending, socket_unit)
                 with service.activate_units(root, [service.SOCKET, service.TIMER], lambda: None):
                     pass
 
@@ -174,16 +209,18 @@ class ServiceTests(unittest.TestCase):
             unit, current, entry = root / "cleanup.service", root / "current", root / "bin"
             current.symlink_to("old")
             unit.write_text("old service")
-            rollback = service.rollback_files([unit, current, entry], root / "release")
             with (
                 self.assertRaisesRegex(RuntimeError, "failed"),
                 patch.object(service, "run"),
-                rollback,
+                service.rollback_files(root / "release") as replace,
             ):
-                unit.write_text("new service")
-                current.unlink()
-                current.symlink_to("new")
-                entry.symlink_to("current")
+                pending = root / "pending"
+                pending.write_text("new service")
+                replace(pending, unit)
+                pending.symlink_to("new")
+                replace(pending, current)
+                pending.symlink_to("current")
+                replace(pending, entry)
                 raise RuntimeError("activation failed")
             self.assertFalse(entry.is_symlink())
             self.assertEqual(unit.read_text(), "old service")
