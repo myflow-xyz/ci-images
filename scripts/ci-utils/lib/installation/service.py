@@ -183,6 +183,30 @@ def remove_unused_gate(gate):
         shutil.rmtree(gate.directory)
 
 
+def activate_units(prefix, new):
+    # Stop new units while systemd can still read the socket's RemoveOnStop setting.
+    with contextlib.ExitStack() as rollback:
+        def enable(name):
+            if name in new:
+                rollback.callback(run, "systemctl", "disable", "--now", name, check=False)
+                run("systemctl", "enable", "--now", name)
+
+        enable(SOCKET)
+        # Exercise peer credentials and restricted access, never apply.
+        for action in ("status", "schedule", "logs", "plan"):
+            run(
+                "/usr/sbin/runuser",
+                "-u",
+                "ci-runner",
+                "--",
+                prefix / "bin/ci-ops",
+                "cleanup",
+                action,
+            )
+        enable(TIMER)
+        rollback.pop_all()
+
+
 def configure(activate, prefix, version, arch, digest):
     bundle = Path(__file__).resolve().parents[2]
     private = prefix / "libexec/ci-utils"
@@ -239,26 +263,10 @@ def configure(activate, prefix, version, arch, digest):
                             shutil.copyfile(template, target)
                             os.replace(target, path)
                     run("systemctl", "daemon-reload")
-                    if SOCKET in new:
-                        run("systemctl", "enable", "--now", SOCKET)
-                    # Exercise peer credentials and restricted access, never apply.
-                    for action in ("status", "schedule", "logs", "plan"):
-                        run(
-                            "/usr/sbin/runuser",
-                            "-u",
-                            "ci-runner",
-                            "--",
-                            prefix / "bin/ci-ops",
-                            "cleanup",
-                            action,
-                        )
-                    if TIMER in new:
-                        run("systemctl", "enable", "--now", TIMER)
+                    activate_units(prefix, new)
             finally:
                 lease.complete()
     except BaseException:
-        for name in reversed(new):
-            run("systemctl", "disable", "--now", name, check=False)
         run("systemctl", "daemon-reload", check=False)
         cleanup.close()
         raise
