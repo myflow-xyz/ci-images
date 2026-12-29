@@ -15,6 +15,7 @@ from lib.maintenance.ci_docker_gate import Gate, GateError
 from lib.maintenance.ci_docker_maintenance import load_settings, trusted_path
 from lib.maintenance.operations import TIMER
 
+PREFIX = Path("/usr/local")
 UNITS = Path("/etc/systemd/system")
 SOCKET = "ci-ops-cleanup.socket"
 SETTINGS = "/etc/ci-utils/host.json"
@@ -40,7 +41,8 @@ def run(*args, check=True):
 
 
 @contextlib.contextmanager
-def rollback_files(paths):
+def rollback_files(paths, release):
+    new_release = not release.exists()
     with tempfile.TemporaryDirectory() as tmp:
         backups = {}
         for path in paths:
@@ -59,6 +61,10 @@ def rollback_files(paths):
                         os.replace(target, path)
                 else:
                     path.unlink(missing_ok=True)
+            # Never delete a release if restoring the previous selection failed.
+            if new_release:
+                shutil.rmtree(release, ignore_errors=True)
+            run("systemctl", "daemon-reload", check=False)
             raise
 
 
@@ -182,6 +188,7 @@ def remove_unused_gate(gate):
         shutil.rmtree(gate.directory)
 
 
+@contextlib.contextmanager
 def activate_units(prefix, new):
     # Stop new units while systemd can still read the socket's RemoveOnStop setting.
     with contextlib.ExitStack() as rollback:
@@ -203,6 +210,7 @@ def activate_units(prefix, new):
                 action,
             )
         enable(TIMER)
+        yield
         rollback.pop_all()
 
 
@@ -210,7 +218,7 @@ def configure(activate, prefix, version, arch, digest):
     bundle = Path(__file__).resolve().parents[2]
     private = prefix / "libexec/ci-utils"
     release = private / "releases" / f"{version}-{digest}"
-    if prefix != Path("/usr/local") or os.geteuid() != 0:
+    if prefix != PREFIX or os.geteuid() != 0:
         raise ValueError("daily service requires administrator installation in /usr/local")
     for path in (
         prefix,
@@ -241,35 +249,37 @@ def configure(activate, prefix, version, arch, digest):
     new = [name for name in (SOCKET, TIMER) if not (UNITS / name).exists()]
     if not (UNITS / SOCKET).exists() and os.path.lexists("/run/ci-ops-cleanup.sock"):
         raise ValueError("refusing to replace an existing cleanup socket")
-    cleanup = contextlib.ExitStack()
-    if not gate.directory.exists():
+    new_gate = not gate.directory.exists()
+    if new_gate:
         # Publish a fully initialized gate, never a half-built set of locks.
         with tempfile.TemporaryDirectory(dir=gate.directory.parent) as temp:
             staged = Gate(Path(temp) / "gate")
             staged.initialize(settings["job_gid"])
             staged.directory.rename(gate.directory)
-        cleanup.callback(remove_unused_gate, gate)
     try:
-        with gate.maintenance(policy["expected_daemon_id"], digest, 1) as lease:
+        # Commit files and units only after the gate has finalized the lease.
+        with (
+            contextlib.ExitStack() as installation,
+            gate.maintenance(policy["expected_daemon_id"], digest, 1) as lease,
+        ):
             try:
-                if not release.exists():
-                    cleanup.callback(shutil.rmtree, release, ignore_errors=True)
-                with rollback_files([*links, *units]):
-                    activate(prefix, version, arch, digest, report=False)
-                    for path, template in units.items():
-                        with tempfile.TemporaryDirectory(dir=UNITS) as staging:
-                            target = Path(staging) / path.name
-                            shutil.copyfile(template, target)
-                            os.replace(target, path)
-                    run("systemctl", "daemon-reload")
-                    activate_units(prefix, new)
+                # Retain the activity lock through rollback even if the final sync fails.
+                installation.callback(os.close, os.dup(lease.descriptor))
+                installation.enter_context(rollback_files([*links, *units], release))
+                activate(prefix, version, arch, digest, report=False)
+                for path, template in units.items():
+                    with tempfile.TemporaryDirectory(dir=UNITS) as staging:
+                        target = Path(staging) / path.name
+                        shutil.copyfile(template, target)
+                        os.replace(target, path)
+                run("systemctl", "daemon-reload")
+                installation.enter_context(activate_units(prefix, new))
             finally:
                 lease.complete()
     except BaseException:
-        run("systemctl", "daemon-reload", check=False)
-        cleanup.close()
+        if new_gate:
+            remove_unused_gate(gate)
         raise
-    cleanup.pop_all()
     print(f"Installed ci-utils {version} (linux/{arch}) with daily cleanup for ci-runner.")
     print("Check the timer with ci-ops cleanup schedule.")
 

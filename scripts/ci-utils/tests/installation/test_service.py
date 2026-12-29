@@ -1,14 +1,80 @@
 """Exercise activation failures against disposable paths, without systemd."""
 
+import json
+import os
+import platform
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from lib.installation import service
+from lib.installation import activate, service
+
+from tests.maintenance.host_fixture import stage_release
 
 
 class ServiceTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0, "requires Linux root")
+    def test_failed_final_gate_sync_restores_previous_installation(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
+        prefix = root / "prefix"
+        units = root / "units"
+        units.mkdir()
+        timer = units / service.TIMER
+        timer.write_text("old timer")
+        template = root / "template"
+        template.write_text("new unit")
+        gate = service.Gate(root / "gate")
+        gate.initialize()
+        settings = {"gate_directory": str(gate.directory)}
+        policy = {"endpoint": "unix:///var/run/docker.sock", "expected_daemon_id": "fixture"}
+        arch = "amd64" if platform.machine() == "x86_64" else "arm64"
+        entry = stage_release(root, sys.executable)
+        (entry.parents[1] / "build.json").write_text(
+            json.dumps({"version": "1.0.0", "revision": "1" * 40, "arch": arch})
+        )
+        self.enterContext(patch.object(activate, "__file__", str(entry)))
+        self.enterContext(patch.multiple(service, __file__=str(entry), PREFIX=prefix, UNITS=units))
+        self.enterContext(patch.object(service, "load_settings", return_value=(settings, policy)))
+        self.enterContext(patch.object(service, "check_worker"))
+        templates = {timer: template, units / service.SOCKET: template}
+        self.enterContext(patch.object(service, "prepare", return_value=templates))
+
+        def run(*args, check=True):
+            if args[:2] == ("systemctl", "disable"):
+                self.assertEqual(args[-1], service.SOCKET)
+                with self.assertRaises(service.GateError), gate.job(wait_seconds=0.01):
+                    self.fail("job admitted during installation rollback")
+
+        activate.activate(prefix, "1.0.0", arch, "a" * 64, report=False)
+        current = prefix / "libexec/ci-utils/current"
+        previous = current.resolve()
+        sync = gate._sync_directory
+
+        def fail_final_sync(path):
+            if path == gate.directory and not (path / "maintenance.json").exists():
+                self.assertNotEqual(current.resolve(), previous)
+                raise OSError("final gate sync failed")
+            sync(path)
+
+        with (
+            patch.object(service, "run", side_effect=run) as commands,
+            patch.object(service.Gate, "_sync_directory", side_effect=fail_final_sync),
+            self.assertRaisesRegex(OSError, "final gate sync failed"),
+        ):
+            service.configure(activate.activate, prefix, "1.0.0", arch, "b" * 64)
+
+        self.assertEqual(current.resolve(strict=True), previous)
+        for command in (previous / "bin").iterdir():
+            self.assertTrue((prefix / "bin" / command.name).samefile(command))
+        self.assertEqual(list(previous.parent.iterdir()), [previous])
+        self.assertEqual(timer.read_text(), "old timer")
+        self.assertFalse((units / service.SOCKET).exists())
+        commands.assert_any_call("systemctl", "disable", "--now", service.SOCKET, check=False)
+        with gate.job(wait_seconds=0.1) as job:
+            job.complete()
+
     def test_failed_runner_plan_releases_new_socket_for_retry(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -25,9 +91,10 @@ class ServiceTests(unittest.TestCase):
                 raise ValueError("plan failed")
 
         def install():
-            with service.rollback_files([socket_unit]):
+            with service.rollback_files([socket_unit], root / "release"):
                 socket_unit.write_text("RemoveOnStop=yes\n")
-                service.activate_units(root, [service.SOCKET, service.TIMER])
+                with service.activate_units(root, [service.SOCKET, service.TIMER]):
+                    pass
 
         with patch.object(service, "run", run):
             fail_plan = True
@@ -45,8 +112,12 @@ class ServiceTests(unittest.TestCase):
             unit, current, entry = root / "cleanup.service", root / "current", root / "bin"
             current.symlink_to("old")
             unit.write_text("old service")
-            rollback = service.rollback_files([unit, current, entry])
-            with self.assertRaisesRegex(RuntimeError, "failed"), rollback:
+            rollback = service.rollback_files([unit, current, entry], root / "release")
+            with (
+                self.assertRaisesRegex(RuntimeError, "failed"),
+                patch.object(service, "run"),
+                rollback,
+            ):
                 unit.write_text("new service")
                 current.unlink()
                 current.symlink_to("new")
