@@ -73,27 +73,27 @@ class OperationsTests(unittest.TestCase):
                 ]
                 self.assertIn(message, operations.status()[1][-1])
 
-    def test_disabled_timer_keeps_its_persistent_last_trigger(self):
-        with (
-            patch.object(operations, "read") as read,
-            patch("os.path.getmtime", return_value=1735689600),
+    def test_schedule_never_infers_a_trigger_from_the_persistence_stamp(self):
+        for state, last, expected in (
+            ("active", "", "never"),
+            ("inactive", "", "unavailable"),
+            ("inactive", "Wed 2025-01-01 03:04:00 UTC", "Wed 2025-01-01 03:04:00 UTC"),
         ):
-            read.return_value = subprocess.CompletedProcess(
-                [],
-                0,
-                stdout="LoadState=loaded\nUnitFileState=disabled\nActiveState=inactive\n"
-                "TimersCalendar={ OnCalendar=*-*-* 03:00:00 UTC ; next_elapse=never }\n"
-                "RandomizedDelayUSec=10min\nLastTriggerUSec=\nNextElapseUSecRealtime=\n",
-            )
-            code, lines = operations.schedule()
-        self.assertEqual(code, 0)
-        self.assertIn("Last trigger: 2025-01-01 00:00:00 UTC", lines)
+            with (
+                self.subTest(state=state, last=last),
+                patch.object(operations, "read") as read,
+                patch("os.path.getmtime", return_value=1735689600),
+            ):
+                read.return_value = subprocess.CompletedProcess(
+                    [], 0, stdout=f"UnitFileState=enabled\nActiveState={state}\n"
+                    f"RandomizedDelayUSec=10min\nLastTriggerUSec={last}\n",
+                )
+                code, lines = operations.schedule()
+                self.assertEqual(code, 0)
+                self.assertIn("Last trigger: " + expected, lines)
 
-    def test_missing_disabled_and_never_triggered_timer(self):
-        with (
-            patch.object(operations, "read") as read,
-            patch("os.path.getmtime", side_effect=FileNotFoundError),
-        ):
+    def test_missing_and_disabled_timer(self):
+        with patch.object(operations, "read") as read:
             read.return_value = subprocess.CompletedProcess([], 1, stdout="LoadState=not-found\n")
             self.assertEqual(operations.schedule()[0], 1)
             read.return_value = subprocess.CompletedProcess(
@@ -106,7 +106,7 @@ class OperationsTests(unittest.TestCase):
             code, lines = operations.schedule()
         self.assertEqual(code, 0)
         self.assertIn("Timer: disabled, inactive", lines)
-        self.assertIn("Last trigger: never", lines)
+        self.assertIn("Last trigger: unavailable", lines)
         self.assertIn("Next trigger: none", lines)
         self.assertIn("03:00:00 UTC", lines[1])
 

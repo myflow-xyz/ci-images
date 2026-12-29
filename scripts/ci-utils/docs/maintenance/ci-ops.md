@@ -5,7 +5,7 @@ After [Debian runner setup](../../../../docs/maintenance.md#debian-runner-setup)
 | Command | Result |
 | --- | --- |
 | `ci-ops cleanup status` | Current activity, job count, unresolved work and last recorded cleanup result. |
-| `ci-ops cleanup schedule` | Timer state, daily calendar, previous trigger and next trigger. Times include the timezone. |
+| `ci-ops cleanup schedule` | Timer state, daily calendar and systemd trigger times with timezone. An active timer with no recorded trigger shows `never`. An inactive timer with no history shows `unavailable`. |
 | `ci-ops cleanup logs` | Last 50 cleanup entries. Use `--lines 20` to change the count or `--follow` to stream. |
 | `ci-ops cleanup plan` | Read-only inventory with candidates and exclusions. Active jobs and resources can change after preview. |
 | `ci-ops cleanup run` | One guarded cleanup. Wait for the result. The timer schedule stays unchanged. |

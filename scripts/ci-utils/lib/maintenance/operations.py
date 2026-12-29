@@ -173,16 +173,8 @@ def schedule():
     calendar = fields.get("TimersCalendar", "").split(" ;", 1)[0].removeprefix("{ OnCalendar=")
     last = fields.get("LastTriggerUSec")
     if not last:
-        # Inactive units can lose LastTriggerUSec. Persistent timers retain the stamp.
-        try:
-            stamp = os.path.getmtime("/var/lib/systemd/timers/stamp-" + TIMER)
-            last = (
-                time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(stamp)) if stamp > 0 else "never"
-            )
-        except FileNotFoundError:
-            last = "never"
-        except OSError:
-            last = "unavailable"
+        # A persistent timer gets a stamp on first activation, before it fires.
+        last = "never" if fields["ActiveState"] == "active" else "unavailable"
     return 0, [
         f"Timer: {fields['UnitFileState']}, {fields['ActiveState']}",
         f"Schedule: {calendar} (jitter up to {fields['RandomizedDelayUSec']})",
