@@ -312,7 +312,7 @@
           "commit": "2641800501e077c835cc4059e39e5a251e8b1ccb"
         },
         "lockfile": "images/go/hurl/Cargo.lock",
-        "lockfile_sha256": "795a2805d57910402bd69bdf5ed81e1a31284297d4e78c331d6867a200721a0f"
+        "lockfile_sha256": "aa1db899700258355f8d0fd3f2584a790cc758085f19fadd966eaec45f86dc0c"
       },
       "sqlc": {
         "module": "github.com/sqlc-dev/sqlc/cmd/sqlc",
@@ -571,10 +571,10 @@
       }
     },
     "ngtcp2": {
-      "version": "1.27.0",
+      "version": "1.27.1",
       "asset": {
-        "url": "https://github.com/ngtcp2/ngtcp2/releases/download/v1.27.0/ngtcp2-1.27.0.tar.xz",
-        "sha256": "47a45831928b84f6829834326820b25ecc5728a4971dd1b0cbd7dd4aed99c4d7"
+        "url": "https://github.com/ngtcp2/ngtcp2/releases/download/v1.27.1/ngtcp2-1.27.1.tar.xz",
+        "sha256": "efca0b48921a3228f09d902680779654e3b0f96d8bd171f3d38107936d6067b4"
       }
     }
   }
