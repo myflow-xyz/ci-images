@@ -1,5 +1,7 @@
 # ci-docker-cleanup
 
+The packaged Debian service uses the separate [runner profile](../../../../docs/maintenance.md#runner-policy). Use [ci-ops cleanup](ci-ops.md) for daily operations as `ci-runner`. The manual profiles below keep their existing behavior.
+
 Inspect or clean eligible containers, networks, images and local default-builder cache. `check` validates capabilities and reports inventory. `plan` is the default and reports decisions. `version` prints the active release identity offline. Use the host adapter to authorize `apply`.
 
 ```bash
@@ -8,7 +10,7 @@ ci-docker-cleanup plan --profile daily
 sudo ci-docker-maintenance apply --profile daily
 ```
 
-Use `--config PATH` to override `/etc/ci-utils/cleanup.json`, `--profile daily|weekly` to select policy and `--endpoint` or `--expected-daemon-id` for explicit daemon selection. Age overrides are `--container-min-age` and `--network-min-age` (both default to `24h`), plus `--dangling-image-min-age` and `--tagged-image-min-age` (both default to `168h`). Policy values override those defaults. Use `-h` for help.
+Use `--config PATH` to override `/etc/ci-utils/cleanup.json`, `--profile daily|weekly|runner` to select policy and `--endpoint` or `--expected-daemon-id` for explicit daemon selection. Age overrides are `--container-min-age` and `--network-min-age` (both default to `24h`), plus `--dangling-image-min-age` and `--tagged-image-min-age` (both default to `168h`). Policy values override those defaults. Use `-h` for help.
 
 Online operations require policy read access and access to the local rootful Linux Docker 28.x or 29.x daemon with API 1.48. Clear inherited Docker and Buildx selection variables. Managed cache modes also need the existing local default builder, Buildx and the private probe. The host supplies `--observations` with trusted storage measurements and binds its worker through `--run-id` and `--lease-socket`. An exclusive authorized apply rechecks eligibility before deletion. Volumes, protected resources and in-use images are retained. The default image allowlist is empty.
 

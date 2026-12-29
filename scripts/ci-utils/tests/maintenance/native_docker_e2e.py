@@ -115,7 +115,7 @@ class NativeDocker(unittest.TestCase):
         with ReleaseServer(version):
             for bootstrap in (readme_install, example):
                 output = command(
-                    ["bash", "-ec", bootstrap],
+                    ["bash", "-ec", bootstrap], cwd=self.root,
                     env={**os.environ, "CURL_CA_BUNDLE": "/fixture-tls/ca.crt"},
                 )
                 self.assertIn(f"Installed ci-utils {version}", output)
