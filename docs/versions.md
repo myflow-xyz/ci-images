@@ -67,7 +67,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libngtcp2-crypto-gnutls8` | `1.24.0-1` |
 | `libngtcp2-crypto-ossl0` | `1.24.0-1` |
 | `libp11-kit0` | `0.26.6-2` |
-| `libperl5.44` | `5.44.0-3` |
+| `libperl5.44` | `5.44.0-4` |
 | `libsmartcols1` | `2.42.4-1` |
 | `libsqlite3-0` | `3.55.0-1` |
 | `libsystemd0` | `263-1` |
@@ -87,9 +87,9 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `netbase` | `6.5` |
 | `netcat-openbsd` | `1.229-1` |
 | `openssl` | `3.5.10-1~deb13u1` |
-| `perl` | `5.44.0-3` |
-| `perl-base` | `5.44.0-3` |
-| `perl-modules-5.44` | `5.44.0-3` |
+| `perl` | `5.44.0-4` |
+| `perl-base` | `5.44.0-4` |
+| `perl-modules-5.44` | `5.44.0-4` |
 | `procps` | `2:4.0.4-9` |
 | `sed` | `4.9-2+deb13u1` |
 | `tar` | `1.35+dfsg-3.1` |
@@ -220,7 +220,7 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `libmount1` | `2.42.4-1` |
 | `libncursesw6` | `6.6+20260608-2` |
 | `libp11-kit0` | `0.26.6-2` |
-| `libperl5.44` | `5.44.0-3` |
+| `libperl5.44` | `5.44.0-4` |
 | `libsmartcols1` | `2.42.4-1` |
 | `libsqlite3-0` | `3.55.0-1` |
 | `libsystemd0` | `263-1` |
@@ -234,7 +234,7 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `mount` | `2.42.4-1` |
 | `ncurses-base` | `6.6+20260608-2` |
 | `ncurses-bin` | `6.6+20260608-2` |
-| `perl` | `5.44.0-3` |
-| `perl-base` | `5.44.0-3` |
-| `perl-modules-5.44` | `5.44.0-3` |
+| `perl` | `5.44.0-4` |
+| `perl-base` | `5.44.0-4` |
+| `perl-modules-5.44` | `5.44.0-4` |
 | `util-linux` | `2.42.4-1` |
