@@ -134,7 +134,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `Node.js` | `26.15.1` |
 | `npm` | `12.2.3` |
-| `pnpm` | `12.30.1` |
+| `pnpm` | `12.31.0` |
 | `markdownlint-cli2` | `0.25.0` |
 | `@redocly/cli` | `2.99.0` |
 
