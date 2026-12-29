@@ -11,12 +11,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
+from lib.installation import service
+from lib.maintenance.ci_docker_gate import Gate, GateError
+
+from tests.maintenance.cache_fixture import CacheTools
 from tests.maintenance.host_fixture import stage_release
 from tests.maintenance.service_fixture import service_command
 from tests.maintenance.test_apply_cli import DIGEST, ROOT, StatefulAPI
-
-from lib.maintenance.ci_docker_gate import Gate, GateError
 
 
 @unittest.skipUnless(
@@ -89,6 +92,32 @@ class HostCLITests(unittest.TestCase):
             **identity,
         )
         return result, [json.loads(line) for line in result.stdout.splitlines()]
+
+    def test_initial_service_check_runs_scheduled_probe_with_noexec_run(self):
+        # Qualification mounts /run noexec. Substitute only the systemd launcher.
+        work = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(dir="/run")))
+        tools = self.enterContext(CacheTools())
+        self.api.routes.update(tools.routes())
+        self.policy.update(cache={"mode": "scheduled"}, pressure={"reserve_bytes": 1})
+        self.settings["docker_cli"] = str(tools.path / "docker")
+        self.save()
+        bundle = stage_release(work, tools.path / "ci-buildkit-probe").parents[2]
+        (work / "units").mkdir()
+        unit = "ci-docker-maintenance-daily.service"
+        shutil.copyfile(ROOT / "scripts/ci-utils/systemd" / unit, work / "units" / unit)
+        gate = Gate(self.root / "initial-gate")
+
+        def launch(*args):
+            command = [sys.executable, *args[args.index("/usr/bin/python3") + 1:]]
+            result = subprocess.run(
+                service_command(command, 0), capture_output=True, text=True, timeout=25, check=False
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        with mock.patch.object(service, "run", launch):
+            service.check_worker(bundle, self.settings, gate, self.root)
+        self.assertTrue(any(call[0] == "ci-buildkit-probe" for call in tools.calls()))
+        self.assertFalse(gate.directory.exists())
 
     def test_apply_releases_after_verified_terminal_result(self):
         result, events = self.invoke("apply", "--profile", "weekly")

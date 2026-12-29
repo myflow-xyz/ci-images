@@ -21,7 +21,7 @@ for target in minimum current; do
 	docker buildx build --load --target "$target" -t "ci-utils-runtime:${work##*/}-$target" \
 		- <scripts/ci-utils/tests/installation/native-runtime.Dockerfile
 done
-docker run --rm --network none --user 0 -w /workspace/scripts/ci-utils \
+docker run --rm --network none --user 0 --tmpfs /run:noexec -w /workspace/scripts/ci-utils \
 	-v "$repo:/workspace:ro" "$current" python3 -B -m unittest discover -s tests -t .
 for runtime in "$minimum" "$current"; do
 	docker run --rm --network none --user 1001:2001 \

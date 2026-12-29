@@ -124,7 +124,7 @@ def prepare(bundle, settings, gate):
     return units
 
 
-def check_worker(bundle, settings, gate):
+def check_worker(bundle, settings, gate, install_dir):
     # Use the packaged restrictions on the staged worker, before switching current.
     unit = configparser.ConfigParser(interpolation=None)
     unit.read(bundle.parent / "units/ci-docker-maintenance-daily.service")
@@ -151,24 +151,27 @@ def check_worker(bundle, settings, gate):
         path = staging / "host.json"
         path.write_text(json.dumps(dict(settings, gate_directory=str(temporary.directory))))
         properties.append(f"--property=ReadWritePaths={staging}")
-    run(
-        "systemd-run",
-        "--quiet",
-        "--collect",
-        "--wait",
-        "--pipe",
-        *properties,
-        "--property=RuntimeMaxSec=150",
-        "/usr/bin/python3",
-        "-IB",
-        bundle / "lib/installation/run.py",
-        "ci-docker-maintenance",
-        "--config",
-        path,
-        "check",
-        "--profile",
-        "runner",
-    )
+    # Debian can mount /run noexec. Keep the probe with its worker on the install filesystem.
+    with tempfile.TemporaryDirectory(dir=trusted_path(install_dir, directory=True)) as temp:
+        library = shutil.copytree(bundle / "lib", Path(temp) / "lib")
+        run(
+            "systemd-run",
+            "--quiet",
+            "--collect",
+            "--wait",
+            "--pipe",
+            *properties,
+            "--property=RuntimeMaxSec=150",
+            "/usr/bin/python3",
+            "-IB",
+            library / "installation/run.py",
+            "ci-docker-maintenance",
+            "--config",
+            path,
+            "check",
+            "--profile",
+            "runner",
+        )
 
 
 def remove_unused_gate(gate):
@@ -205,7 +208,8 @@ def configure(activate, prefix, version, arch, digest):
     gate = Gate(settings["gate_directory"])
     units = prepare(bundle, settings, gate)
     (bundle / "lib/archive.sha256").write_text(digest + "\n")
-    check_worker(bundle, settings, gate)
+    install_dir = next(path for path in release.parents if path.is_dir())
+    check_worker(bundle, settings, gate, install_dir)
     links = [
         private / "current",
         private / "ci-docker-maintenance",
