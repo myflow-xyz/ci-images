@@ -372,10 +372,21 @@ def plan(inventory, now, profile, report):
 GRACE_SECONDS = 10
 
 
+def _ordered_mounts(item):
+    # Docker can return the same mounts in a different order on each inspect.
+    mounts = item.get("Mounts")
+    if isinstance(mounts, list) and all(
+        isinstance(m, dict) and isinstance(m.get("Destination"), str) for m in mounts
+    ):
+        return sorted(mounts, key=lambda m: m["Destination"])
+    return mounts
+
+
 def same_run(before, after):
     return (before["State"].get("StartedAt") == after["State"].get("StartedAt")
+            and _ordered_mounts(before) == _ordered_mounts(after)
             and all(before.get(key) == after.get(key)
-                    for key in ("Id", "Config", "Name", "Mounts", "HostConfig")))
+                    for key in ("Id", "Config", "Name", "HostConfig")))
 
 
 def graceful_exit(inventory, item, guard, now, report):

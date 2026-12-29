@@ -92,8 +92,18 @@ class NativeAdmission(unittest.TestCase):
         self.policy.write_text(json.dumps(policy))
         obj = self.api.objects["containers"][CID]
         obj.update(running())
+        obj["Mounts"] = [
+            {"Type": "bind", "Source": "/job", "Destination": "/work"},
+            {"Type": "tmpfs", "Destination": "/tmp"},
+        ]
         base = f"/v1.48/containers/{CID}"
         terminate = ("POST", base + "/kill?signal=SIGTERM")
+
+        def reorder_mounts(kind, identifier):
+            if kind == "containers" and identifier == CID:
+                obj["Mounts"].reverse()
+
+        self.api.before_inspect = reorder_mounts
 
         def exit_container(_):
             obj["State"].update(Status="exited", Running=False)

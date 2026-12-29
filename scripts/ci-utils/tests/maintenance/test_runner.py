@@ -166,10 +166,26 @@ class RunnerTests(unittest.TestCase):
             self.execute([running()], guard)
         self.engine._request.assert_not_called()
 
-    def test_survivor_is_never_forced(self):
+    def test_changed_mount_source_after_signal_prevents_removal(self):
+        item = running()
+        item["Mounts"] = [{"Type": "bind", "Source": "/job", "Destination": "/work"}]
+        stopped = copy.deepcopy(item)
+        stopped["State"].update(Status="exited", Running=False)
+        stopped["Mounts"][0]["Source"] = "/other"
+        self.execute([item, stopped], initial=item)
+        self.engine._request.assert_called_once()
+        self.assertIn("signal=SIGTERM", self.engine._request.call_args.args[1])
+
+    def test_survivor_is_reported_without_force_when_mounts_reorder(self):
+        item = running()
+        item["Mounts"] = [
+            {"Type": "bind", "Source": "/job", "Destination": "/work"},
+            {"Type": "tmpfs", "Destination": "/tmp"},
+        ]
+        reordered = dict(item, Mounts=item["Mounts"][::-1])
         with patch("lib.maintenance.cleanup.GRACE_SECONDS", 0, create=True):
             with self.assertRaisesRegex(Failure, "still running") as failed:
-                self.execute([running(), running()])
+                self.execute([item, reordered], initial=item)
             self.assertEqual(failed.exception.code, 5)
         self.assertEqual(self.engine._request.call_count, 1)
         self.assertIn("signal=SIGTERM", self.engine._request.call_args.args[1])
