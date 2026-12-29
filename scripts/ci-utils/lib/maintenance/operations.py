@@ -140,6 +140,8 @@ def maintenance(action):
                 "message",
                 "status",
                 "counts",
+                "detail_limit_per_kind",
+                "details_omitted",
                 "exit_code",
             )
             lines.append(json.dumps({key: record[key] for key in fields if key in record}))

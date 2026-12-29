@@ -120,6 +120,13 @@ class OperationsTests(unittest.TestCase):
         self.assertIn('"budget_may_remove_recent_records": true', lines[0])
         self.assertNotIn("private", lines[0])
 
+    def test_runner_result_exposes_omitted_details(self):
+        result = {"event": "result", "detail_limit_per_kind": 200, "details_omitted": {"containers": 3}}
+        with patch.object(subprocess, "run") as command:
+            command.return_value = subprocess.CompletedProcess([], 0, stdout=json.dumps(result))
+            _, lines = operations.maintenance("plan")
+        self.assertEqual(json.loads(lines[-1]), result)
+
     def test_preview_uses_same_policy_and_reports_reasons(self):
         sample = '{"event":"decision","kind":"containers","reason":"protected"}\n'
         with patch.object(subprocess, "run") as command:

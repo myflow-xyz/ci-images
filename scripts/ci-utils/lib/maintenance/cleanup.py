@@ -77,6 +77,9 @@ def build_metadata():
         return {"revision": "unbuilt", "version": "unbuilt"}
 
 
+DETAIL_LIMIT = 200
+
+
 class Report:
     def __init__(self):
         self.run_id = str(uuid.uuid4())
@@ -85,6 +88,8 @@ class Report:
         self.context = {}
         self.counts = collections.Counter()
         self.details = collections.Counter()
+        self.pending = collections.defaultdict(list)
+        self.omitted = collections.Counter()
 
     def emit(self, event, **fields):
         record = {
@@ -98,6 +103,20 @@ class Report:
             json.dumps(record, sort_keys=True, ensure_ascii=True, allow_nan=False),
             flush=True,
         )
+
+    def _detail(self, event, kind, **fields):
+        # Runner targets and mutations take priority over exclusion and skip details.
+        if self.context.get("profile") == "runner" and (
+            fields.get("outcome") == "excluded" or event == "skip"
+        ):
+            if len(self.pending[kind]) < DETAIL_LIMIT:
+                self.pending[kind].append((event, fields))
+                return
+        elif self.details[kind] < DETAIL_LIMIT:
+            self.emit(event, kind=kind, **fields)
+            self.details[kind] += 1
+            return
+        self.omitted[kind] += 1
 
     def decision(self, kind, item, decision, dependent=False):
         outcome = "candidate" if decision.eligible else "excluded"
@@ -113,26 +132,23 @@ class Report:
                 if started and started < self.cutoff - dt.timedelta(hours=24):
                     self.counts["containers.overdue-excluded"] += 1
                     details["overdue"] = True
-        if self.details[kind] < 200:
-            self.emit(
-                "decision",
-                kind=kind,
-                id=item["Id"],
-                outcome=outcome,
-                reason=decision.reason,
-                **details,
-            )
-            self.details[kind] += 1
+        self._detail(
+            "decision", kind, id=item["Id"], outcome=outcome, reason=decision.reason, **details
+        )
 
     def action(self, event, kind, identifier, **fields):
         self.counts[f"{kind}.{event}"] += 1
         if "reason" in fields:
             self.counts[f"reasons.{fields['reason']}"] += 1
-        if self.details[kind] < 200:
-            self.emit(event, kind=kind, id=identifier, **fields)
-            self.details[kind] += 1
+        self._detail(event, kind, id=identifier, **fields)
 
     def finish(self, code, mutation_started=False):
+        for kind, entries in self.pending.items():
+            room = DETAIL_LIMIT - self.details[kind]
+            for event, fields in entries[:room]:
+                self.emit(event, kind=kind, **fields)
+            if len(entries) > room:
+                self.omitted[kind] += len(entries) - room
         self.emit(
             "result",
             status={
@@ -146,7 +162,8 @@ class Report:
             completion_known=code != 6,
             counts=dict(self.counts),
             duration_seconds=round(time.monotonic() - self.started, 6),
-            detail_limit_per_kind=200,
+            detail_limit_per_kind=DETAIL_LIMIT,
+            **({"details_omitted": dict(self.omitted)} if self.context.get("profile") == "runner" else {}),
         )
 
 
@@ -216,7 +233,7 @@ class Inventory:
                 item = self.engine.inspect("images", reference)
             except APIError as error:
                 if error.status == 404:
-                    if self.report.details["protection"] < 200:
+                    if self.report.details["protection"] < DETAIL_LIMIT:
                         self.report.emit(
                             "protection", reference=reference, status="absent"
                         )
@@ -502,6 +519,12 @@ def apply(inventory, cache, guard, now, profile, report):
                                     choice = disabled
                                 elif is_tagged(item) != (stage == "tagged-images"):
                                     choice = Decision(False, "image-stage-changed")
+                    if profile == "runner" and choice.eligible:
+                        # Reserve the decision, possible SIGTERM and final removal together.
+                        needed = 3 if choice.reason == "graceful-stop" else 2
+                        if report.details[kind] + needed > DETAIL_LIMIT:
+                            report.action("skip", kind, item["Id"], reason="detail-limit")
+                            raise Failure(5, f"{kind} detail limit reached. Remaining cleanup deferred.")
                     report.decision(kind, item, choice)
                     if not choice.eligible:
                         continue

@@ -76,8 +76,10 @@ class RunnerTests(unittest.TestCase):
             "containers", item, container_decision(item, configured(), NOW, runner=True)
         )
         self.assertEqual(report.counts["containers.overdue-excluded"], 1)
-        self.assertTrue(report.emit.call_args.kwargs["overdue"])
-        self.assertEqual(report.emit.call_args.kwargs["reason"], "unconfirmed-runner-owner")
+        report.finish(0)
+        decision = report.emit.call_args_list[0].kwargs
+        self.assertTrue(decision["overdue"])
+        self.assertEqual(decision["reason"], "unconfirmed-runner-owner")
 
     def test_known_producers_require_consistent_expired_labels(self):
         obj = running()
@@ -148,6 +150,48 @@ class RunnerTests(unittest.TestCase):
                 ("DELETE", f"/v1.48/containers/{CID}?force=false&v=false"),
             ],
         )
+
+    def test_exclusions_do_not_hide_runner_targets_or_mutations(self):
+        excluded = [dict(container(), Id=f"{i:064x}") for i in range(200)]
+        item, stopped = running(), running()
+        stopped["State"].update(Status="exited", Running=False)
+        inv = Mock(engine=self.engine, policy=configured(expected_daemon_id="example"))
+        inv.objects = {"containers": [*excluded, item], "networks": [], "images": []}
+        inv.references.return_value = (set(), set())
+        inv.inspect.side_effect = [item, stopped]
+        for mode in ("plan", "apply"):
+            with self.subTest(mode=mode):
+                report = cleanup.Report()
+                report.context = {"profile": "runner", "mode": mode}
+                report.emit = Mock()
+                if mode == "plan":
+                    cleanup.plan(inv, NOW, "runner", report)
+                else:
+                    cleanup.apply(inv, Mock(), Mock(), NOW, "runner", report)
+                report.finish(0)
+                calls = report.emit.call_args_list
+                details = [c for c in calls if c.kwargs.get("kind") == "containers"]
+                expected = ["decision"] if mode == "plan" else ["decision", "signaled", "removed"]
+                self.assertEqual([c.args[0] for c in details if c.kwargs["id"] == CID], expected)
+                self.assertEqual(len(details), 200)
+                self.assertEqual(calls[-1].kwargs["details_omitted"]["containers"], len(expected))
+
+    def test_runner_defers_a_stop_if_its_outcome_would_not_fit(self):
+        inv = Mock(engine=self.engine, policy=configured(expected_daemon_id="example"))
+        first, second = running(), dict(running(), Id="a" * 64)
+        stopped = running()
+        stopped["State"].update(Status="exited", Running=False)
+        inv.objects = {"containers": [first, second], "networks": [], "images": []}
+        inv.inspect.side_effect = [first, stopped, second, None]
+        report = cleanup.Report()
+        report.context = {"profile": "runner", "mode": "apply"}
+        report.emit = Mock()
+        with patch.object(cleanup, "DETAIL_LIMIT", 5), self.assertRaises(Failure) as failed:
+            cleanup.apply(inv, Mock(), Mock(), NOW, "runner", report)
+        self.assertEqual(failed.exception.code, 5)
+        self.assertEqual(self.engine._request.call_count, 2)
+        self.assertTrue(all(CID in c.args[1] for c in self.engine._request.call_args_list))
+        self.assertEqual(report.counts["reasons.detail-limit"], 1)
 
     def test_changed_identity_or_lost_admission_prevents_mutation(self):
         for key in ["StartedAt", "owner", "mount"]:
