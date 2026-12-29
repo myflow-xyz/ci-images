@@ -136,7 +136,7 @@
         "module": "github.com/zricethezav/gitleaks/v8",
         "dependency_overrides": {
           "github.com/klauspost/compress": "v1.21.0",
-          "github.com/nwaples/rardecode/v2": "v2.4.6",
+          "github.com/nwaples/rardecode/v2": "v2.4.7",
           "github.com/ulikunitz/xz": "v0.5.18",
           "golang.org/x/crypto": "v0.62.0",
           "github.com/andybalholm/brotli": "v1.3.0"
@@ -163,7 +163,7 @@
         "dependency_overrides": {
           "golang.org/x/net": "v0.65.0",
           "modernc.org/sqlite": "v1.64.0",
-          "modernc.org/libc": "v1.83.5",
+          "modernc.org/libc": "v1.83.6",
           "go.opentelemetry.io/otel/trace": "v1.48.0"
         }
       },
@@ -176,7 +176,7 @@
           "google.golang.org/grpc": "v1.86.0",
           "github.com/go-jose/go-jose/v4": "v4.1.9",
           "modernc.org/sqlite": "v1.64.0",
-          "modernc.org/libc": "v1.83.5",
+          "modernc.org/libc": "v1.83.6",
           "github.com/klauspost/compress": "v1.21.0",
           "go.opentelemetry.io/otel/sdk": "v1.48.0",
           "github.com/moby/sys/user": "v0.5.1",
@@ -332,7 +332,7 @@
           "golang.org/x/crypto": "v0.62.0",
           "golang.org/x/net": "v0.65.0",
           "google.golang.org/grpc": "v1.86.0",
-          "modernc.org/libc": "v1.83.5",
+          "modernc.org/libc": "v1.83.6",
           "modernc.org/sqlite": "v1.64.0",
           "github.com/andybalholm/brotli": "v1.3.0",
           "github.com/klauspost/compress": "v1.21.0"
