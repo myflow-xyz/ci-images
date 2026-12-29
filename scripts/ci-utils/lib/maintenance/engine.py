@@ -221,6 +221,15 @@ class Engine:
             )
         return result
 
+    def terminate(self, identifier, guard):
+        # Engine stop escalates to SIGKILL. Send only a catchable signal.
+        if not self.verified or not OBJECT_ID.fullmatch(identifier):
+            raise Failure(2, "termination requires a verified daemon and full ID")
+        guard()
+        self.remaining()
+        self.mutation_started = True
+        return self._request("POST", f"{self.api}/containers/{identifier}/kill?signal=SIGTERM")
+
     def remove(self, kind, identifier, guard):
         if kind not in ("containers", "networks", "images"):
             raise Failure(2, "host cleanup does not support that resource class")

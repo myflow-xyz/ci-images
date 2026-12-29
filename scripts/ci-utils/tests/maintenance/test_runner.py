@@ -1,0 +1,161 @@
+"""The daily runner profile needs ownership, elapsed runtime and exclusive access."""
+
+import copy
+import datetime as dt
+import unittest
+from unittest.mock import Mock, patch
+
+from lib.maintenance import cleanup
+from lib.maintenance.engine import Engine, Failure
+from lib.maintenance.policy import container_decision
+
+from tests.maintenance.test_policy import CID, NOW, OLD, configured, container, image
+
+
+def running():
+    item = container()
+    item["Config"]["Labels"]["xyz.myflow.ci.job"] = "b" * 32
+    item["State"] = {
+        "Status": "running",
+        "StartedAt": OLD,
+        "Running": True,
+        "Paused": False,
+        "Restarting": False,
+    }
+    item["Mounts"] = []
+    item["HostConfig"].update(AutoRemove=False, RestartPolicy={"Name": "no"})
+    return item
+
+
+class RunnerTests(unittest.TestCase):
+    def eligible(self, item):
+        return container_decision(item, configured(), NOW, runner=True).eligible
+
+    def test_strict_runtime_and_exclusions(self):
+        self.assertFalse(container_decision(running(), configured(), NOW).eligible)
+        for seconds in [0, 1, 86400, 86401]:
+            obj = running()
+            obj["State"]["StartedAt"] = (NOW - dt.timedelta(seconds=seconds)).isoformat()
+            self.assertEqual(self.eligible(obj), seconds > 86400)
+        for changes in [
+            {"State": {"Status": "paused"}},
+            {"State": {"StartedAt": "unknown"}},
+            {"State": {"Restarting": True}},
+            {"Config": {"Labels": {}}},
+            {"Config": {"Labels": {"xyz.myflow.ci.ephemeral": "true"}}},
+            {"HostConfig": {"RestartPolicy": {"Name": "always"}}},
+            {
+                "Config": {
+                    "Labels": {
+                        **running()["Config"]["Labels"],
+                        "xyz.myflow.cleanup.protect": "true",
+                    }
+                }
+            },
+        ]:
+            obj = running()
+            for field, updated in changes.items():
+                obj[field].update(updated)
+            self.assertFalse(self.eligible(obj), changes)
+        obj = running()
+        obj["Name"] = "/buildx_buildkit_shared0"
+        self.assertFalse(self.eligible(obj))
+        obj = running()
+        obj["HostConfig"]["AutoRemove"] = True
+        obj["Mounts"] = [{"Type": "volume"}]
+        self.assertFalse(self.eligible(obj))
+
+    def test_overdue_exclusions_keep_the_reason(self):
+        item = running()
+        item["Config"]["Labels"] = {}
+        report = cleanup.Report()
+        report.cutoff = NOW
+        report.context = {"profile": "runner"}
+        report.emit = Mock()
+        report.decision(
+            "containers", item, container_decision(item, configured(), NOW, runner=True)
+        )
+        self.assertEqual(report.counts["containers.overdue-excluded"], 1)
+        self.assertTrue(report.emit.call_args.kwargs["overdue"])
+        self.assertEqual(report.emit.call_args.kwargs["reason"], "unconfirmed-runner-owner")
+
+    def test_known_producers_require_consistent_expired_labels(self):
+        obj = running()
+        obj["Name"] = "/pki-ci-111-222-1-history"
+        labels = obj["Config"]["Labels"] = {
+            "xyz.myflow.pki.ci.owner": obj["Name"][1:],
+            "xyz.myflow.pki.ci.repository": "111",
+            "xyz.myflow.pki.ci.expires-at": str(int(NOW.timestamp()) - 1),
+        }
+        self.assertTrue(self.eligible(obj))
+        labels["xyz.myflow.pki.ci.repository"] = "112"
+        self.assertFalse(self.eligible(obj))
+        mfnet = {
+            "org.myflow.mfnet.ci.owner": "myflow-xyz/network-infra/12/2/quality/single",
+            "org.myflow.mfnet.ci.ttl-seconds": "3600",
+        }
+        labels.update(mfnet)
+        self.assertFalse(self.eligible(obj))
+        obj["Config"]["Labels"] = mfnet
+        self.assertTrue(self.eligible(obj))
+        mfnet["org.myflow.mfnet.ci.owner"] = "unknown"
+        self.assertFalse(self.eligible(obj))
+
+    def test_no_image_changes_even_with_otherwise_permissive_scope(self):
+        for tags in ([], ["ghcr.io/myflow-xyz/ci-go:1"], ["ghcr.io/myflow-xyz/pki-ci-e2e:2026q4"]):
+            obj = dict(image(), RepoTags=tags, RepoDigests=["mirror/other@sha256:" + "a" * 64])
+            choice = cleanup.image_profile(obj, configured(), "runner", {"pressured": True})
+            self.assertFalse(choice.eligible)
+
+    def execute(self, items, guard=None):
+        inv = Mock()
+        inv.policy = configured(expected_daemon_id="example")
+        inv.objects = {"containers": [running()], "networks": [], "images": []}
+        inv.inspect.side_effect = items
+        inv.engine = self.engine
+        report = cleanup.Report()
+        report.emit = Mock()
+        cleanup.apply(inv, Mock(), guard or Mock(), NOW, "runner", report)
+
+    def setUp(self):
+        self.engine = Engine("unix:///unused")
+        self.engine.verified = True
+        self.engine.preflight = Mock()
+        self.engine._request = Mock(return_value=None)
+
+    def test_signal_then_confirm_exit_and_remove_without_volumes(self):
+        stopped = running()
+        stopped["State"].update(Status="exited", Running=False)
+        self.execute([running(), stopped])
+        self.assertEqual(
+            [call.args[:2] for call in self.engine._request.call_args_list],
+            [
+                ("POST", f"/v1.48/containers/{CID}/kill?signal=SIGTERM"),
+                ("DELETE", f"/v1.48/containers/{CID}?force=false&v=false"),
+            ],
+        )
+
+    def test_changed_identity_or_lost_admission_prevents_mutation(self):
+        for key in ["StartedAt", "owner", "mount"]:
+            changed = copy.deepcopy(running())
+            if key == "owner":
+                changed["Config"]["Labels"]["xyz.myflow.ci.job"] = "c" * 32
+            elif key == "mount":
+                changed["Mounts"] = [{"Type": "bind"}]
+            else:
+                changed["State"][key] = "2026-08-02T01:00:00Z"
+            self.execute([changed])
+            self.engine._request.assert_not_called()
+        guard = Mock()
+        guard.check.side_effect = [None, None, Failure(4, "job present")]
+        with self.assertRaises(Failure):
+            self.execute([running()], guard)
+        self.engine._request.assert_not_called()
+
+    def test_survivor_is_never_forced(self):
+        with patch("lib.maintenance.cleanup.GRACE_SECONDS", 0, create=True):
+            with self.assertRaisesRegex(Failure, "still running") as failed:
+                self.execute([running(), running()])
+            self.assertEqual(failed.exception.code, 5)
+        self.assertEqual(self.engine._request.call_count, 1)
+        self.assertIn("signal=SIGTERM", self.engine._request.call_args.args[1])

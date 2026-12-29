@@ -311,9 +311,61 @@ def _owned(item, identifiers, nested=False):
     return None
 
 
-def container_decision(item, policy, now):
+def _runner_owner(labels, item, now, running):
+    """Match one producer. Only the exclusive job gate can establish abandonment."""
+    pki = "xyz.myflow.pki.ci."
+    net = "org.myflow.mfnet.ci."
+    producers = [prefix for prefix in (pki, net, "xyz.myflow.ci.")
+                 if any(key.startswith(prefix) for key in labels)]
+    if producers == [pki]:
+        owner = labels.get(pki + "owner", "")
+        match = re.fullmatch(
+            r"pki-ci-([1-9][0-9]*)-[1-9][0-9]*-[1-9][0-9]*-(?:batch-[1-4]|history)", owner
+        )
+        expiry = labels.get(pki + "expires-at", "")
+        return (match and match[1] == labels.get(pki + "repository")
+                and item["Name"] == "/" + owner
+                and re.fullmatch("[1-9][0-9]{0,11}", expiry)
+                and int(expiry) < now.timestamp())
+    if producers == [net]:
+        owner = labels.get(net + "owner", "")
+        return labels.get(net + "ttl-seconds") == "3600" and re.fullmatch(
+            r"myflow-xyz/network-infra/[1-9][0-9]*/[1-9][0-9]*/"
+            r"(?:(?:quality|build|required|workload-e2e)/single|"
+            r"race/(?:agent-[0-2]|runtime|tooling)|postgres-e2e/postgres-[0-4])", owner
+        )
+    return (producers == ["xyz.myflow.ci."] and labels.get(OWNERSHIP_LABEL) == "true"
+            and (not running or re.fullmatch("[a-f0-9]{32}", labels.get("xyz.myflow.ci.job", ""))))
+
+
+def _runner_state(item, labels, state, now):
+    running = state.get("Status") == "running"
+    if not _runner_owner(labels, item, now, running):
+        return Decision(False, "unconfirmed-runner-owner")
+    host = item.get("HostConfig")
+    restart = host.get("RestartPolicy") if isinstance(host, dict) else None
+    if not isinstance(restart, dict) or restart.get("Name") not in ("", "no"):
+        return Decision(False, "restart-managed-or-unknown")
+    if state.get("Paused") is not False or state.get("Restarting") is not False:
+        return Decision(False, "excluded-state")
+    if not running:
+        return None
+    mounts = item.get("Mounts")
+    if (type(host.get("AutoRemove")) is not bool or not isinstance(mounts, list)
+            or any(not isinstance(m, dict) or m.get("Type") not in ("bind", "tmpfs", "volume")
+                   or (host["AutoRemove"] and m["Type"] == "volume") for m in mounts)):
+        return Decision(False, "unsafe-or-unknown-mounts")
+    started, created = timestamp(state.get("StartedAt")), timestamp(item.get("Created"))
+    if state.get("Running") is not True or not started or not created or started < created:
+        return Decision(False, "indeterminate-runtime")
+    if started >= now - dt.timedelta(hours=24):
+        return Decision(False, "runtime-at-most-24h")
+    return Decision(True, "graceful-stop")
+
+
+def container_decision(item, policy, now, *, runner=False):
     excluded = _owned(item, policy["protected"]["container_ids"], nested=True)
-    if excluded:
+    if excluded and not (runner and excluded.reason == "unmanaged"):
         return excluded
     name = item.get("Name")
     labels = _labels(item, nested=True)
@@ -325,6 +377,10 @@ def container_decision(item, policy, now):
     ):
         return Decision(False, "infrastructure")
     state = item.get("State")
+    if runner and isinstance(state, dict):
+        decision = _runner_state(item, labels, state, now)
+        if decision:
+            return decision
     if not isinstance(state, dict) or state.get("Status") not in ("created", "exited"):
         return Decision(False, "excluded-state")
     return _age(item, policy["container_min_age"], now)

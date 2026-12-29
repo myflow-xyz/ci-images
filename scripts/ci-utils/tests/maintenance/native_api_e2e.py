@@ -83,6 +83,34 @@ class NativeAdmission(unittest.TestCase):
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
         self.assertFalse(list((self.root / "gate").glob("worker-*.jsonl")))
 
+    def test_runner_rechecks_admission_and_confirms_exit_before_removing(self):
+        from tests.maintenance.test_runner import running
+
+        policy = json.loads(self.policy.read_text())
+        policy["pressure"] = {"reserve_bytes": 1}
+        policy["image_scope"] = {"mode": "daemon-wide", "daemon_wide_approved": True}
+        self.policy.write_text(json.dumps(policy))
+        obj = self.api.objects["containers"][CID]
+        obj.update(running())
+        base = f"/v1.48/containers/{CID}"
+        terminate = ("POST", base + "/kill?signal=SIGTERM")
+
+        def exit_container(_):
+            obj["State"].update(Status="exited", Running=False)
+            return 204, b""
+
+        self.api.routes[terminate] = exit_container
+        preview = self.invoke("plan", "--profile", "runner")
+        self.assertTrue(any(e.get("reason") == "graceful-stop" for e in preview))
+        self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
+        images = set(self.api.objects["images"])
+        self.invoke("apply", "--profile", "runner")
+        mutations = [r for r in self.api.requests if r[0] != "GET"]
+        self.assertEqual(mutations[:2], [terminate, ("DELETE", base + "?force=false&v=false")])
+        self.assertNotIn(CID, self.api.objects["containers"])
+        self.assertEqual(images, set(self.api.objects["images"]))
+        self.assertIsNone(self.invoke("status")[0]["maintenance"])
+
     def test_setup_refusal_releases_admission_without_worker_requests(self):
         interpreter = self.root / "python3"
         shutil.copy2(sys.executable, interpreter)
