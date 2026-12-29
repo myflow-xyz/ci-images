@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 SOCKET = "/run/ci-ops-cleanup.sock"
 ADAPTER = "/usr/local/libexec/ci-utils/ci-docker-maintenance"
@@ -248,8 +249,20 @@ def logs(client, count, follow):
 
 
 def run_cleanup(action):
+    # Check here so a missed run reaches the same journal as a completed one.
+    error = None
     if read(["/usr/bin/systemctl", "is-active", "--quiet", "docker.service"]).returncode:
-        result = 3, ['{"event": "host_error", "message": "Docker service inactive"}']
+        error = "Docker service inactive"
+    elif not Path("/var/run/docker.sock").is_socket():
+        error = "Docker socket is missing"
+    if error:
+        event = {
+            "event": "host_error",
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "message": error,
+            "exit_code": 3,
+        }
+        result = 3, [json.dumps(event)]
     else:
         result = maintenance(action)
     if action == "run":

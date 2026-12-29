@@ -1,5 +1,6 @@
 """Only the five reviewed requests may reach the system service."""
 
+import json
 import socket
 import subprocess
 import unittest
@@ -47,6 +48,30 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(
             command.call_args.args[0][1:], ["apply", "--profile", "runner", "--wait", "1s"]
         )
+
+    def test_unavailable_docker_records_a_failure_visible_in_status(self):
+        for service_code, message in ((3, "Docker service inactive"), (0, "Docker socket is missing")):
+            with (
+                self.subTest(message=message),
+                patch.object(operations, "read") as read,
+                patch("pathlib.Path.is_socket", return_value=False),
+                patch.object(operations, "maintenance", return_value=(0, [])) as maintenance,
+                patch("builtins.print") as journal,
+            ):
+                read.return_value = subprocess.CompletedProcess([], service_code)
+                code, lines = operations.run_cleanup("run")
+                maintenance.assert_not_called()
+                self.assertEqual(code, 3)
+                journal.assert_called_once_with(lines[0], flush=True)
+                event = json.loads(lines[0])
+                self.assertEqual(event["event"], "host_error")
+                self.assertEqual(event["message"], message)
+                self.assertTrue(event["timestamp"])
+                read.side_effect = [
+                    subprocess.CompletedProcess([], 0, stdout='{"jobs":[],"maintenance":null}'),
+                    subprocess.CompletedProcess([], 0, stdout=lines[0]),
+                ]
+                self.assertIn(message, operations.status()[1][-1])
 
     def test_disabled_timer_keeps_its_persistent_last_trigger(self):
         with (

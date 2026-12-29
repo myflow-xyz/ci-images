@@ -79,7 +79,6 @@ def prepare(bundle, settings, gate):
         raise ValueError("ci-runner needs its private group and the reviewed job group")
     for path in (
         "/usr/bin/python3",
-        "/usr/bin/test",
         "/usr/bin/journalctl",
         "/usr/bin/systemd-run",
         "/usr/bin/systemd-analyze",
