@@ -7,6 +7,7 @@ import json
 import os
 import pwd
 import shutil
+import signal
 import subprocess
 import tempfile
 from pathlib import Path
@@ -189,7 +190,27 @@ def remove_unused_gate(gate):
 
 
 @contextlib.contextmanager
-def activate_units(prefix, new):
+def termination_checks():
+    # Let the current bounded command finish before unwinding its changes.
+    pending = None
+
+    def request_stop(signum, frame):
+        nonlocal pending
+        pending = signal.Signals(signum).name
+
+    def check():
+        if pending:
+            raise InterruptedError(f"installation interrupted by {pending}")
+
+    with contextlib.ExitStack() as handlers:
+        for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            previous = signal.signal(signum, request_stop)
+            handlers.callback(signal.signal, signum, previous)
+        yield check
+
+
+@contextlib.contextmanager
+def activate_units(prefix, new, check_cancelled):
     # Stop new units while systemd can still read the socket's RemoveOnStop setting.
     with contextlib.ExitStack() as rollback:
         def enable(name):
@@ -197,9 +218,11 @@ def activate_units(prefix, new):
                 rollback.callback(run, "systemctl", "disable", "--now", name, check=False)
                 run("systemctl", "enable", "--now", name)
 
+        check_cancelled()
         enable(SOCKET)
         # Exercise peer credentials and restricted access, never apply.
         for action in ("status", "schedule", "logs", "plan"):
+            check_cancelled()
             run(
                 "/usr/sbin/runuser",
                 "-u",
@@ -209,6 +232,7 @@ def activate_units(prefix, new):
                 "cleanup",
                 action,
             )
+        check_cancelled()
         enable(TIMER)
         yield
         rollback.pop_all()
@@ -262,25 +286,26 @@ def configure(activate, prefix, version, arch, digest):
             staged.directory.rename(gate.directory)
     try:
         # Commit files and units only after the gate has finalized the lease.
-        with (
-            contextlib.ExitStack() as installation,
-            gate.maintenance(policy["expected_daemon_id"], digest, 1) as lease,
-        ):
-            try:
-                # Retain the activity lock through rollback even if the final sync fails.
-                installation.callback(os.close, os.dup(lease.descriptor))
-                installation.enter_context(rollback_files([*links, *units], release))
-                activate(prefix, version, arch, digest, report=False)
-                for path, template in units.items():
-                    with tempfile.TemporaryDirectory(dir=UNITS) as staging:
-                        target = Path(staging) / path.name
-                        shutil.copyfile(template, target)
-                        os.replace(target, path)
-                run("systemctl", "daemon-reload")
-                if not preserve_stopped_socket:
-                    installation.enter_context(activate_units(prefix, new))
-            finally:
-                lease.complete()
+        with termination_checks() as check_cancelled, contextlib.ExitStack() as installation:
+            with gate.maintenance(policy["expected_daemon_id"], digest, 1) as lease:
+                try:
+                    check_cancelled()
+                    # Retain the activity lock through rollback even if the final sync fails.
+                    installation.callback(os.close, os.dup(lease.descriptor))
+                    installation.enter_context(rollback_files([*links, *units], release))
+                    activate(prefix, version, arch, digest, report=False)
+                    for path, template in units.items():
+                        with tempfile.TemporaryDirectory(dir=UNITS) as staging:
+                            target = Path(staging) / path.name
+                            shutil.copyfile(template, target)
+                            os.replace(target, path)
+                    check_cancelled()
+                    run("systemctl", "daemon-reload")
+                    if not preserve_stopped_socket:
+                        installation.enter_context(activate_units(prefix, new, check_cancelled))
+                finally:
+                    lease.complete()
+            check_cancelled()
     except BaseException:
         if new_gate:
             remove_unused_gate(gate)

@@ -21,6 +21,8 @@ The packaged timer runs at 03:00 US Pacific time (`America/Los_Angeles`) with up
 
 Repeat installation preserves the enabled and active states of the existing timer and socket. If both units are installed and the socket is stopped, the installer still checks the staged worker and skips the live `ci-ops` checks. After restarting the socket, verify access as `ci-runner` using step 4.
 
+During activation, the installer handles SIGTERM, SIGHUP and SIGINT at safe points. It lets the current command finish or time out before rolling back. Wait for the installer to exit before retrying.
+
 ### Runner policy
 
 The packaged service and manual `ci-ops cleanup run` select the `runner` profile. Both require exclusive access and a known job state. Compare the preview with the expected inventory. An unmatched label is a reason to check the producer. Never use age alone as proof of abandonment.

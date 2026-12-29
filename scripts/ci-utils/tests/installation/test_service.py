@@ -3,6 +3,7 @@
 import json
 import os
 import platform
+import signal
 import subprocess
 import sys
 import tempfile
@@ -103,6 +104,39 @@ class ServiceTests(unittest.TestCase):
         with gate.job(wait_seconds=0.1) as job:
             job.complete()
 
+    def test_termination_during_plan_rolls_back_before_reopening_admission(self):
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=signum):
+                self.assert_interrupted_install(signum)
+
+    def assert_interrupted_install(self, signum):
+        prefix, arch, gate = self.stage_installation()
+        current = prefix / "libexec/ci-utils/current"
+        previous = current.resolve()
+        marker = prefix / "command-finished"
+        run_command = service.run
+        # Keep the test process alive if the installer fails to catch the signal.
+        self.addCleanup(signal.signal, signum, signal.signal(signum, signal.SIG_IGN))
+
+        def run(*args, check=True):
+            if args[-1] == "plan":
+                run_command(
+                    sys.executable, "-c",
+                    "import os,sys,time; os.kill(os.getppid(), int(sys.argv[1])); "
+                    "time.sleep(0.1); open(sys.argv[2], 'w').close()",
+                    str(int(signum)), marker,
+                )
+            if args[1] == "disable":
+                self.assertTrue(marker.exists(), "rollback raced the active command")
+
+        with patch.object(service, "run", run), self.assertRaises(InterruptedError):
+            service.configure(activate.activate, prefix, "1.0.0", arch, "b" * 64)
+        self.assertEqual(signal.getsignal(signum), signal.SIG_IGN)
+        self.assertEqual(current.resolve(strict=True), previous)
+        self.assertEqual((service.UNITS / service.TIMER).read_text(), "old timer")
+        self.assertFalse((service.UNITS / service.SOCKET).exists())
+        self.assertIsNone(gate.status()["maintenance"])
+
     def test_failed_runner_plan_releases_new_socket_for_retry(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -121,7 +155,7 @@ class ServiceTests(unittest.TestCase):
         def install():
             with service.rollback_files([socket_unit], root / "release"):
                 socket_unit.write_text("RemoveOnStop=yes\n")
-                with service.activate_units(root, [service.SOCKET, service.TIMER]):
+                with service.activate_units(root, [service.SOCKET, service.TIMER], lambda: None):
                     pass
 
         with patch.object(service, "run", run):
