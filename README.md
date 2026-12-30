@@ -53,28 +53,15 @@ Browse [the documentation index](docs/index.md) for detailed image contracts. Us
 
 ## Upgrade runner images
 
-Install or update ci-utils from the latest stable GitHub release on a Linux amd64, Linux arm64, or Apple Silicon macOS runner. The bootstrap and archives come from the same release tag. [Installation prerequisites](scripts/ci-utils/docs/installation/install.md#dependencies)
+Install or update the native tools under your runner account. In a trusted checkout, run `sh scripts/ci-utils/install.sh`. On a fresh runner, download the installer in a private directory and run it there.
 
 ```bash
-(
-  set -euo pipefail
-  tag=$(
-    curl -fsSL --proto '=https' --proto-redir '=https' \
-      https://api.github.com/repos/myflow-xyz/ci-images/releases/latest |
-      python3 -Ic 'import json, sys; print(json.load(sys.stdin)["tag_name"])'
-  )
-  if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    printf '%s\n' 'GitHub did not return a stable ci-images release tag.' >&2
-    exit 1
-  fi
-  installer=$(mktemp)
-  trap 'rm -f "$installer"' EXIT
-  curl -fsSL --proto '=https' --proto-redir '=https' \
-    "https://raw.githubusercontent.com/myflow-xyz/ci-images/$tag/scripts/ci-utils/install.sh" \
-    -o "$installer"
-  sh "$installer" "${tag#v}"
-)
+curl -fsSL --proto '=https' --proto-redir '=https' \
+  https://raw.githubusercontent.com/myflow-xyz/ci-images/main/scripts/ci-utils/install.sh \
+  -o ci-utils-install.sh && sh ci-utils-install.sh
 ```
+
+Omit the version for the latest stable release or pass `X.Y.Z` to pin one. [Installation and prerequisites](scripts/ci-utils/docs/installation/install.md)
 
 For a per-user install, add `~/.local/bin` to your `PATH` if needed. Before pruning, pause new jobs and wait for all running jobs on the selected Docker daemon to finish.
 
@@ -83,6 +70,25 @@ ci-upgrade-images --prune-old-versions
 ```
 
 This refreshes cached MyFlow images and removes eligible older tags after verifying the refresh. Omit `--prune-old-versions` to keep older tags. Use `--endpoint` if the daemon has a different Unix socket. [Refresh options](scripts/ci-utils/docs/images/ci-upgrade-images.md) · [Command catalog](scripts/ci-utils/README.md)
+
+## Daily Docker cleanup on Debian
+
+On a [prepared runner](docs/maintenance.md#debian-runner-setup), an administrator can install the latest tools and enable cleanup in one step from a trusted checkout. This is an alternative to the per-user installation above.
+
+```bash
+sudo sh scripts/ci-utils/install.sh --daily-cleanup
+```
+
+Run these commands as `ci-runner`. The preview leaves Docker resources unchanged.
+
+```bash
+ci-ops cleanup status
+ci-ops cleanup schedule
+ci-ops cleanup logs --lines 20
+ci-ops cleanup plan
+```
+
+To apply the same policy once, run `ci-ops cleanup run`. The timer checks daily at 03:00 US Pacific time with up to ten minutes of jitter. Images and volumes stay under manual control. [Operations and logs](scripts/ci-utils/docs/maintenance/ci-ops.md) · [Disable and recover](docs/maintenance.md#rollout-and-rollback)
 
 ## Local image verification
 

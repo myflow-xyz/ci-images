@@ -16,6 +16,10 @@ if command in ("ci-go-cleanup", "ci-pnpm-cleanup"):
     from lib.caches.file_cache import main
 
     raise SystemExit(main("go" if command == "ci-go-cleanup" else "pnpm"))
+if command == "ci-ops":
+    from lib.maintenance.operations import main
+
+    raise SystemExit(main())
 if command == "ci-docker-maintenance":
     from lib.maintenance.ci_docker_maintenance import main
 

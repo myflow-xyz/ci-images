@@ -76,6 +76,26 @@ class BundleTests(unittest.TestCase):
             },
         )
 
+    def test_linux_packages_runner_service_but_darwin_does_not(self):
+        dest = self.root / "runner"
+        result = self.package(dest)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for archive in dest.glob("*.tar.gz"):
+            with tarfile.open(archive) as tar:
+                names = {name.split("/", 1)[1] for name in tar.getnames()}
+                for name in ("lib/installation/service.py", "bin/ci-ops",
+                             "systemd/ci-ops-cleanup.socket", "systemd/ci-ops-cleanup@.service",
+                             "systemd/ci-docker-maintenance-daily.timer",
+                             "systemd/ci-docker-maintenance-daily.service"):
+                    self.assertEqual(name in names, "_linux_" in archive.name, name)
+                if "_linux_" in archive.name:
+                    base = archive.name.removesuffix(".tar.gz")
+                    timer = f"{base}/systemd/ci-docker-maintenance-daily.timer"
+                    self.assertIn(
+                        b"OnCalendar=*-*-* 03:00:00 America/Los_Angeles",
+                        tar.extractfile(timer).read().splitlines(),
+                    )
+
     def test_rejects_a_probe_built_for_the_wrong_architecture(self):
         (self.root / "probe-amd64").write_bytes(
             (self.root / "probe-arm64").read_bytes()
@@ -116,7 +136,8 @@ class BundleTests(unittest.TestCase):
             commands = {
                 Path(member.name).name for member in archive if "/bin/" in member.name
             }
-        self.assertEqual(len(commands), 8)
+        self.assertIn("ci-ops", commands)
+        self.assertEqual(len(commands), 9)
         expected = commands | {"install", "ci-buildkit-probe"}
         suite = ROOT / "scripts/ci-utils"
         specs = {

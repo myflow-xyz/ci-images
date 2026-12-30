@@ -14,6 +14,7 @@ INSTALL = Path(__file__).resolve().parents[2] / "install.sh"
 COMMANDS = (
     "ci-utils",
     "ci-utils-list",
+    "ci-ops",
     "ci-go-cleanup",
     "ci-pnpm-cleanup",
     "ci-upgrade-images",

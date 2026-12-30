@@ -1,27 +1,14 @@
 # Install or upgrade ci-utils
 
-Run this Bash command under your runner account. For the system-wide maintenance service, use a Linux administrator shell. The command looks up the latest stable GitHub release once and uses the same tag for the installer, archive and checksum file.
+Run the installer from a trusted checkout or download it in a private directory. Without a version, it resolves the latest stable GitHub release once and uses that tag for the installer, archive and checksum file. The service never updates itself.
 
 ```bash
-(
-  set -euo pipefail
-  tag=$(
-    curl -fsSL --proto '=https' --proto-redir '=https' \
-      https://api.github.com/repos/myflow-xyz/ci-images/releases/latest |
-      python3 -Ic 'import json, sys; print(json.load(sys.stdin)["tag_name"])'
-  )
-  if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    printf '%s\n' 'GitHub did not return a stable ci-images release tag.' >&2
-    exit 1
-  fi
-  installer=$(mktemp)
-  trap 'rm -f "$installer"' EXIT
-  curl -fsSL --proto '=https' --proto-redir '=https' \
-    "https://raw.githubusercontent.com/myflow-xyz/ci-images/$tag/scripts/ci-utils/install.sh" \
-    -o "$installer"
-  sh "$installer" "${tag#v}"
-)
+curl -fsSL --proto '=https' --proto-redir '=https' \
+  https://raw.githubusercontent.com/myflow-xyz/ci-images/main/scripts/ci-utils/install.sh \
+  -o ci-utils-install.sh && sh ci-utils-install.sh
 ```
+
+For a specific version use `sh ci-utils-install.sh X.Y.Z`. A pinned install skips release discovery. For offline installation add `--from-dir /path/to/verified-assets` to a pinned command and use the installer from that release.
 
 The bootstrap uses the runner's OS and CPU to select `linux_amd64`, `linux_arm64` or `darwin_arm64`. It downloads `ci-utils_<version>_SHA256SUMS` and the selected `.tar.gz` over HTTPS from the selected GitHub release. It requires one matching SHA-256 entry and verifies the archive before extraction. Activation checks the embedded OS, architecture, version and source revision. Linux archives include a probe built from the release source for the selected CPU and activation checks its ELF machine type. The macOS archive contains the Bash and Python client for catalog and refresh.
 
@@ -37,22 +24,25 @@ The bootstrap uses the runner's OS and CPU to select `linux_amd64`, `linux_arm64
 
 Python 3.9 is both the source lower bound and the qualified minimum for this package. Linux qualification exercised Bash 5.0.3 with Python 3.9.23 and Bash 5.3.20 with Python 3.15.2. It also exercised rejection of Bash 4.4 and Python 3.8. The probe is a static Go binary. The release supplies the binary. The Python commands use the standard library.
 
-Preflight runs before installation writes. It checks the Docker CLI and Buildx versions and can run with the daemon stopped. For example, `requires Docker Buildx (detected: missing or unusable with a clean Docker configuration)` means the plugin could not report its version without personal Docker settings. Install the system-wide Docker Buildx CLI plugin on Linux and repeat the installation command. The installed catalog and filesystem cache commands work offline. Image and Docker resource operations check the selected daemon when invoked.
+For the optional Debian service, follow the [runner setup](../../../../docs/maintenance.md#debian-runner-setup). The service requires systemd, an active local Docker daemon, an existing runner account and reviewed host settings. The installer checks access and refuses incomplete setup. It installs no prerequisites.
+
+CLI-only preflight runs before installation writes. It checks the Docker CLI and Buildx versions and can run with the daemon stopped. For example, `requires Docker Buildx (detected: missing or unusable with a clean Docker configuration)` means the plugin could not report its version without personal Docker settings. Install the system-wide Docker Buildx CLI plugin on Linux and repeat the installation command. The installed catalog and filesystem cache commands work offline. Image and Docker resource operations check the selected daemon when invoked.
 
 ### Shipped runtime inventory
 
-All eight Bash entry points resolve their release with `readlink -f` and execute `python3 -IB`. The catalog uses `lib/catalog/commands.py`. The Go and pnpm commands use `lib/caches/file_cache.py`. Docker operations share `engine.py`, `policy.py`, `guard.py`, `storage.py`, `cache.py` and the report logic in `cleanup.py`. Image refresh and retirement use `upgrade_images.py` and `remove_images.py`. The adapter uses the `ci_docker_maintenance`, `ci_docker_gate`, `ci_docker_job`, `ci_docker_storage` and `ci_docker_reconcile` modules.
+All nine Linux Bash entry points resolve their release with `readlink -f` and execute `python3 -IB`. The catalog uses `lib/catalog/commands.py`. The Go and pnpm commands use `lib/caches/file_cache.py`. Docker operations share `engine.py`, `policy.py`, `guard.py`, `storage.py`, `cache.py` and the report logic in `cleanup.py`. Image refresh and retirement use `upgrade_images.py` and `remove_images.py`. The adapter uses the `ci_docker_maintenance`, `ci_docker_gate`, `ci_docker_job`, `ci_docker_storage` and `ci_docker_reconcile` modules.
 
 | Runtime boundary | Direct standard-library imports or child programs |
 | --- | --- |
 | Parsing, policy and reporting | `argparse`, `collections`, `copy`, `dataclasses`, `datetime`, `functools`, `hashlib`, `json`, `math`, `re`, `sys`, `time`, `uuid` |
+| Debian service | Python 3 with `configparser`, `grp`, `pwd` and `selectors`, systemd with `systemctl`, `journalctl`, `systemd-analyze`, `systemd-run`, and `runuser` from util-linux. |
 | Files, processes and admission | `contextlib`, `fcntl`, `os`, `pathlib`, `shutil`, `signal`, `socket`, `socketserver`, `stat`, `struct`, `subprocess`, `tempfile`, `threading` |
 | Engine and release requests | `http.client`, `urllib.parse`, `urllib.request` and TLS support from `ssl` |
 | External commands | Refresh invokes Docker image pull/tag and Buildx imagetools inspect. Managed cache invokes Docker, Buildx and the bundled probe. The adapter starts the installed Python worker and the job lifecycle command supplied by the operator. Catalog, filesystem reset and image retirement use no further child programs. |
 
 ## Paths, repeat installation and migration
 
-The installer accepts `X.Y.Z [--prefix ABSOLUTE_PATH] [--from-dir TRUSTED_RELEASE_DIRECTORY]`. On Linux, an administrator installation defaults to `/usr/local` for the trusted maintenance service. On macOS and under an ordinary Linux runner account, the installer creates `~/.local/bin` for public links and `${XDG_DATA_HOME:-$HOME/.local/share}/ci-utils` for releases. An explicit prefix selects its `bin/` and `libexec/ci-utils/` instead. Use `--from-dir` with a trusted offline copy of the checksum file and selected archive. Obtain the checksum file from the authenticated release or an independently verified mirror.
+The installer accepts `[X.Y.Z] [--prefix ABSOLUTE_PATH] [--from-dir TRUSTED_RELEASE_DIRECTORY] [--daily-cleanup]`. On Linux, an administrator installation defaults to `/usr/local` for the trusted maintenance service. On macOS and under an ordinary Linux runner account, the installer creates `~/.local/bin` for public links and `${XDG_DATA_HOME:-$HOME/.local/share}/ci-utils` for releases. An explicit prefix selects its `bin/` and `libexec/ci-utils/` instead. Use `--from-dir` with a trusted offline copy of the checksum file and selected archive. Obtain the checksum file from the authenticated release or an independently verified mirror.
 
 On macOS, follow the installer's PATH hint if the command directory is missing. For the default layout, add the following line to your shell startup file and run it in the current shell. The installer leaves shell configuration under your control. On Linux, the installer provisions the selected directories and links directly. A service can use its existing absolute entry point.
 
@@ -62,14 +52,14 @@ export PATH="$HOME/.local/bin:$PATH"
 
 | Linux system installation path | Role |
 | --- | --- |
-| `/usr/local/bin/ci-*` | Eight Bash entry points on the runner's PATH. |
+| `/usr/local/bin/ci-*` | Nine Bash entry points on the runner's PATH. |
 | `/usr/local/libexec/ci-utils/releases/` | Complete release directories keyed by version and archive digest. |
 | `/usr/local/libexec/ci-utils/current` | Atomically selected release. Its `lib/` directory holds the Python implementation, release metadata and prebuilt probe. |
 | `/usr/local/libexec/ci-utils/ci-docker-maintenance` | Compatibility entry point for deployed service units and job finalizers. |
 | `/etc/ci-utils/host.json` and `cleanup.json` | Operator-owned host settings and cleanup policy. |
 | `/var/lib/ci-utils/gate` | Example persistent admission state. The actual directory comes from `host.json`. |
 
-Install success prints the version, architecture, source revision and prefix and exits 0. Usage and preflight failures exit 2. Download, extraction and filesystem errors return nonzero. A failed prerequisite, download or checksum leaves the active release usable. Repeat installation of the same archive reuses its release directory. Run the command above again to upgrade to the latest stable release. To install a specific release, replace the `tag=$(...)` lookup with `tag=vX.Y.Z` using a published tag that includes the native archive for your runner. Existing configuration, job records and reconciliation evidence survive activation.
+Install success prints the version, architecture, source revision and prefix and exits 0. Usage and preflight failures exit 2. Download, extraction and filesystem errors return nonzero. A failed prerequisite, download or checksum leaves the active release usable. Repeat installation of the same archive reuses its release directory. Run the command above again to upgrade to the latest stable release. Existing configuration, job records and reconciliation evidence survive activation.
 
 Remove any `ci-upgrade-images` alias from your Bash startup file (such as `~/.bashrc` or `~/.bash_profile`). Clear the active alias in each existing shell. Verify that `type -a` lists the installed executable first.
 

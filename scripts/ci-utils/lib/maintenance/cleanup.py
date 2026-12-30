@@ -28,6 +28,7 @@ from .policy import (
     duration,
     image_decision,
     network_decision,
+    timestamp,
 )
 
 
@@ -76,13 +77,19 @@ def build_metadata():
         return {"revision": "unbuilt", "version": "unbuilt"}
 
 
+DETAIL_LIMIT = 200
+
+
 class Report:
     def __init__(self):
         self.run_id = str(uuid.uuid4())
         self.started = time.monotonic()
+        self.cutoff = dt.datetime.now(dt.timezone.utc)
         self.context = {}
         self.counts = collections.Counter()
         self.details = collections.Counter()
+        self.pending = collections.defaultdict(list)
+        self.omitted = collections.Counter()
 
     def emit(self, event, **fields):
         record = {
@@ -97,31 +104,51 @@ class Report:
             flush=True,
         )
 
+    def _detail(self, event, kind, **fields):
+        # Runner targets and mutations take priority over exclusion and skip details.
+        if self.context.get("profile") == "runner" and (
+            fields.get("outcome") == "excluded" or event == "skip"
+        ):
+            if len(self.pending[kind]) < DETAIL_LIMIT:
+                self.pending[kind].append((event, fields))
+                return
+        elif self.details[kind] < DETAIL_LIMIT:
+            self.emit(event, kind=kind, **fields)
+            self.details[kind] += 1
+            return
+        self.omitted[kind] += 1
+
     def decision(self, kind, item, decision, dependent=False):
         outcome = "candidate" if decision.eligible else "excluded"
         if dependent:
             outcome = "dependent-candidate"
         self.counts[f"{kind}.{outcome}"] += 1
         self.counts[f"reasons.{decision.reason}"] += 1
-        if self.details[kind] < 200:
-            self.emit(
-                "decision",
-                kind=kind,
-                id=item["Id"],
-                outcome=outcome,
-                reason=decision.reason,
-            )
-            self.details[kind] += 1
+        details = {}
+        if kind == "containers" and self.context.get("profile") == "runner" and not decision.eligible:
+            state = item.get("State")
+            if isinstance(state, dict) and state.get("Running") is True:
+                started = timestamp(state.get("StartedAt"))
+                if started and started < self.cutoff - dt.timedelta(hours=24):
+                    self.counts["containers.overdue-excluded"] += 1
+                    details["overdue"] = True
+        self._detail(
+            "decision", kind, id=item["Id"], outcome=outcome, reason=decision.reason, **details
+        )
 
     def action(self, event, kind, identifier, **fields):
         self.counts[f"{kind}.{event}"] += 1
         if "reason" in fields:
             self.counts[f"reasons.{fields['reason']}"] += 1
-        if self.details[kind] < 200:
-            self.emit(event, kind=kind, id=identifier, **fields)
-            self.details[kind] += 1
+        self._detail(event, kind, id=identifier, **fields)
 
     def finish(self, code, mutation_started=False):
+        for kind, entries in self.pending.items():
+            room = DETAIL_LIMIT - self.details[kind]
+            for event, fields in entries[:room]:
+                self.emit(event, kind=kind, **fields)
+            if len(entries) > room:
+                self.omitted[kind] += len(entries) - room
         self.emit(
             "result",
             status={
@@ -135,7 +162,8 @@ class Report:
             completion_known=code != 6,
             counts=dict(self.counts),
             duration_seconds=round(time.monotonic() - self.started, 6),
-            detail_limit_per_kind=200,
+            detail_limit_per_kind=DETAIL_LIMIT,
+            **({"details_omitted": dict(self.omitted)} if self.context.get("profile") == "runner" else {}),
         )
 
 
@@ -205,7 +233,7 @@ class Inventory:
                 item = self.engine.inspect("images", reference)
             except APIError as error:
                 if error.status == 404:
-                    if self.report.details["protection"] < 200:
+                    if self.report.details["protection"] < DETAIL_LIMIT:
                         self.report.emit(
                             "protection", reference=reference, status="absent"
                         )
@@ -296,6 +324,8 @@ def is_tagged(item):
 
 
 def image_profile(item, policy, profile, pressure):
+    if profile == "runner":
+        return Decision(False, "manual-image-management")
     tagged = is_tagged(item)
     if tagged and (profile != "weekly" or policy["tagged_image_trigger"] == "disabled"):
         return Decision(False, "tagged-image-profile-disabled")
@@ -312,7 +342,7 @@ def plan(inventory, now, profile, report):
     removable_containers = set()
     for item in inventory.objects["containers"]:
         inventory.engine.remaining()
-        choice = container_decision(item, policy, now)
+        choice = container_decision(item, policy, now, runner=profile == "runner")
         report.decision("containers", item, choice)
         if choice.eligible:
             removable_containers.add(item["Id"])
@@ -356,6 +386,57 @@ def plan(inventory, now, profile, report):
     )
 
 
+GRACE_SECONDS = 10
+
+
+def _ordered_mounts(item):
+    # Docker can return the same mounts in a different order on each inspect.
+    mounts = item.get("Mounts")
+    if isinstance(mounts, list) and all(
+        isinstance(m, dict) and isinstance(m.get("Destination"), str) for m in mounts
+    ):
+        return sorted(mounts, key=lambda m: m["Destination"])
+    return mounts
+
+
+def same_run(before, after):
+    return (before["State"].get("StartedAt") == after["State"].get("StartedAt")
+            and _ordered_mounts(before) == _ordered_mounts(after)
+            and all(before.get(key) == after.get(key)
+                    for key in ("Id", "Config", "Name", "HostConfig")))
+
+
+def graceful_exit(inventory, item, guard, now, report):
+    engine = inventory.engine
+    identifier = item["Id"]
+
+    def check_signal():
+        guard.check()
+        # Reserve the grace period and one Docker operation before committing to a stop.
+        if engine.deadline - time.monotonic() <= GRACE_SECONDS + engine.operation_timeout:
+            report.action("skip", "containers", identifier, reason="insufficient-run-time")
+            raise Failure(5, "insufficient run time for another graceful stop")
+
+    engine.terminate(identifier, check_signal)
+    report.action("signaled", "containers", identifier)
+    deadline = time.monotonic() + GRACE_SECONDS
+    while True:
+        current = inventory.inspect("containers", identifier)
+        if current is None:
+            return False
+        decision = container_decision(current, inventory.policy, now, runner=True)
+        if not decision.eligible or not same_run(item, current):
+            report.action("skip", "containers", identifier, reason="changed-after-signal")
+            return False
+        state = current["State"]
+        if state["Status"] == "exited" and state.get("Running") is False:
+            return True
+        if time.monotonic() >= deadline:
+            report.action("skip", "containers", identifier, reason="still-running")
+            return False
+        time.sleep(0.25)
+
+
 def apply(inventory, cache, guard, now, profile, report):
     policy = inventory.policy
     engine = inventory.engine
@@ -384,7 +465,7 @@ def apply(inventory, cache, guard, now, profile, report):
                     # Exclusion is safe on the snapshot; deletion still requires
                     # fresh references, protections, and object metadata below.
                     if kind == "containers":
-                        choice = container_decision(initial, policy, now)
+                        choice = container_decision(initial, policy, now, runner=profile == "runner")
                     elif kind == "networks":
                         choice = network_decision(initial, policy, now)
                     else:
@@ -402,6 +483,8 @@ def apply(inventory, cache, guard, now, profile, report):
                         report.decision(kind, initial, choice)
                         continue
                     guard.check()
+                    if choice.reason == "graceful-stop":
+                        engine.preflight(policy["expected_daemon_id"])
                     if kind != "containers":
                         inventory.refresh("containers")
                     if kind == "images":
@@ -410,7 +493,12 @@ def apply(inventory, cache, guard, now, profile, report):
                     if item is None:
                         continue
                     if kind == "containers":
-                        choice = container_decision(item, policy, now)
+                        choice = container_decision(item, policy, now, runner=profile == "runner")
+                        if profile == "runner" and choice.eligible and (
+                            not same_run(initial, item)
+                            or initial["State"]["Status"] != item["State"]["Status"]
+                        ):
+                            choice = Decision(False, "container-changed")
                     else:
                         image_refs, network_refs = inventory.references()
                         if kind == "networks":
@@ -431,10 +519,20 @@ def apply(inventory, cache, guard, now, profile, report):
                                     choice = disabled
                                 elif is_tagged(item) != (stage == "tagged-images"):
                                     choice = Decision(False, "image-stage-changed")
+                    if profile == "runner" and choice.eligible:
+                        # Reserve the decision, possible SIGTERM and final removal together.
+                        needed = 3 if choice.reason == "graceful-stop" else 2
+                        if report.details[kind] + needed > DETAIL_LIMIT:
+                            report.action("skip", kind, item["Id"], reason="detail-limit")
+                            raise Failure(5, f"{kind} detail limit reached. Remaining cleanup deferred.")
                     report.decision(kind, item, choice)
                     if not choice.eligible:
                         continue
                     try:
+                        if choice.reason == "graceful-stop" and not graceful_exit(
+                            inventory, item, guard, now, report
+                        ):
+                            continue
                         reply = engine.remove(kind, item["Id"], guard.check)
                     except APIError as error:
                         if error.status not in (404, 409):
@@ -475,6 +573,8 @@ def apply(inventory, cache, guard, now, profile, report):
                 completed=completed,
                 duration_seconds=round(time.monotonic() - started, 6),
             )
+    if profile == "runner" and report.counts["reasons.still-running"]:
+        raise Failure(5, "one or more containers are still running after SIGTERM")
 
 
 class Parser(argparse.ArgumentParser):
@@ -494,7 +594,7 @@ def arguments(argv):
         choices=("check", "plan", "apply", "version"),
     )
     parser.add_argument("--config", default="/etc/ci-utils/cleanup.json")
-    parser.add_argument("--profile", choices=("daily", "weekly"), default="daily")
+    parser.add_argument("--profile", choices=("daily", "weekly", "runner"), default="daily")
     parser.add_argument("--endpoint")
     parser.add_argument("--expected-daemon-id")
     parser.add_argument("--run-id")
@@ -576,7 +676,7 @@ def main(argv=None):
             json.dumps(policy, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
         report.context["policy_hash"] = policy_hash
-        now = dt.datetime.now(dt.timezone.utc)
+        now = report.cutoff
         report.emit("policy", effective=policy, cutoff_timestamp=now.isoformat())
         for signum in (signal.SIGTERM, signal.SIGINT):
             old_signals[signum] = signal.signal(signum, interrupted)

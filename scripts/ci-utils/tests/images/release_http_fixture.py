@@ -32,6 +32,9 @@ class ReleaseServer:
                 installer.read_bytes(),
                 None,
             )
+            routes[f"{project}/main/scripts/ci-utils/install.sh"] = routes[
+                f"{project}/{tag}/scripts/ci-utils/install.sh"
+            ]
             for asset in Path("/assets").glob(f"ci-utils_{bundle_version}_*"):
                 routes[f"{project}/releases/download/{tag}/{asset.name}"] = (
                     "application/octet-stream",

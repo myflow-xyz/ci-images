@@ -60,6 +60,7 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libkrb5-3` | `1.22.3-1` |
 | `libkrb5support0` | `1.22.3-1` |
 | `liblastlog2-2` | `2.42.4-1` |
+| `liblzma5` | `5.8.5-2` |
 | `libmount1` | `2.42.4-1` |
 | `libncursesw6` | `6.6+20260608-2` |
 | `libnghttp3-9` | `1.17.0-1` |
@@ -67,7 +68,8 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `libngtcp2-crypto-gnutls8` | `1.24.0-1` |
 | `libngtcp2-crypto-ossl0` | `1.24.0-1` |
 | `libp11-kit0` | `0.26.6-2` |
-| `libperl5.44` | `5.44.0-3` |
+| `libperl5.44` | `5.44.0-4` |
+| `libseccomp2` | `2.6.2-2` |
 | `libsmartcols1` | `2.42.4-1` |
 | `libsqlite3-0` | `3.55.0-1` |
 | `libsystemd0` | `263-1` |
@@ -87,18 +89,18 @@ These packages are installed at exact revisions from the pinned Debian snapshots
 | `netbase` | `6.5` |
 | `netcat-openbsd` | `1.229-1` |
 | `openssl` | `3.5.10-1~deb13u1` |
-| `perl` | `5.44.0-3` |
-| `perl-base` | `5.44.0-3` |
-| `perl-modules-5.44` | `5.44.0-3` |
+| `perl` | `5.44.0-4` |
+| `perl-base` | `5.44.0-4` |
+| `perl-modules-5.44` | `5.44.0-4` |
 | `procps` | `2:4.0.4-9` |
 | `sed` | `4.9-2+deb13u1` |
 | `tar` | `1.35+dfsg-3.1` |
 | `tini` | `0.19.0-3+b8` |
 | `tzdata` | `2026f-0+deb13u1` |
-| `unzip` | `6.0-29+deb13u1` |
+| `unzip` | `6.0-32` |
 | `util-linux` | `2.42.4-1` |
 | `wget` | `1.25.0-3` |
-| `xz-utils` | `5.8.1-1+deb13u2` |
+| `xz-utils` | `5.8.5-2` |
 | `zip` | `3.0-15+deb13u1` |
 
 ## `ci-net`
@@ -134,7 +136,7 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | --- | --- |
 | `Node.js` | `26.15.1` |
 | `npm` | `12.2.3` |
-| `pnpm` | `12.30.1` |
+| `pnpm` | `12.31.0` |
 | `markdownlint-cli2` | `0.25.0` |
 | `@redocly/cli` | `2.99.0` |
 
@@ -148,9 +150,9 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `vite` | `8.4.6` |
 | `vitest` | `5.1.2` |
 | `@vitest/coverage-v8` | `5.1.2` |
-| `oxlint` | `1.99.0` |
+| `oxlint` | `1.100.0` |
 | `oxlint-tsgolint` | `7.1.2000` |
-| `oxfmt` | `0.84.0` |
+| `oxfmt` | `0.85.0` |
 
 ## `ci-playwright`
 
@@ -172,6 +174,8 @@ The runtime inherits `ci-base` and adds these snapshot-pinned packages on both a
 | `libfontenc1` | `1:1.1.10-1` |
 | `libglib2.0-0t64` | `2.90.3-1` |
 | `libharfbuzz0b` | `14.4.0+ds-1` |
+| `libnspr4` | `2:4.41-1` |
+| `libnss3` | `2:3.134-1` |
 | `libpango-1.0-0` | `1.58.3-1` |
 | `libpcre2-8-0` | `10.49-1` |
 | `libx11-xcb1` | `2:1.8.14-1` |
@@ -217,10 +221,12 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `libkrb5support0` | `1.22.3-1` |
 | `libksba8` | `1.9.2-2` |
 | `liblastlog2-2` | `2.42.4-1` |
+| `liblzma5` | `5.8.5-2` |
 | `libmount1` | `2.42.4-1` |
 | `libncursesw6` | `6.6+20260608-2` |
 | `libp11-kit0` | `0.26.6-2` |
-| `libperl5.44` | `5.44.0-3` |
+| `libperl5.44` | `5.44.0-4` |
+| `libseccomp2` | `2.6.2-2` |
 | `libsmartcols1` | `2.42.4-1` |
 | `libsqlite3-0` | `3.55.0-1` |
 | `libsystemd0` | `263-1` |
@@ -234,7 +240,8 @@ The pinned pgvector image supplies PostgreSQL `19.0` at PGDG package revision `1
 | `mount` | `2.42.4-1` |
 | `ncurses-base` | `6.6+20260608-2` |
 | `ncurses-bin` | `6.6+20260608-2` |
-| `perl` | `5.44.0-3` |
-| `perl-base` | `5.44.0-3` |
-| `perl-modules-5.44` | `5.44.0-3` |
+| `perl` | `5.44.0-4` |
+| `perl-base` | `5.44.0-4` |
+| `perl-modules-5.44` | `5.44.0-4` |
 | `util-linux` | `2.42.4-1` |
+| `xz-utils` | `5.8.5-2` |
