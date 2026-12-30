@@ -1,6 +1,12 @@
 # ci-ops cleanup
 
-After [Debian runner setup](../../../../docs/maintenance.md#debian-runner-setup), run these commands as `ci-runner` without elevation. Run `ci-ops cleanup --help` offline.
+The [system-wide CLI installation](../installation/install.md#debian-service-installation) provides this command. After [Debian runner setup](../../../../docs/maintenance.md#debian-runner-setup), an administrator installs or updates the service in a separate job.
+
+```bash
+sudo /usr/local/bin/ci-ops cleanup install
+```
+
+Installation runs locally and requires root. The socket accepts only the operations below. Run them as `ci-runner` without elevation after the service is installed. Use `ci-ops cleanup --help` offline.
 
 | Command | Result |
 | --- | --- |

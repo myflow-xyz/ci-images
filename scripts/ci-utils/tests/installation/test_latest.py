@@ -1,11 +1,8 @@
 """Exercise the unversioned installer without access to a registry."""
 
-import hashlib
 import os
-import platform
 import signal
 import subprocess
-import tarfile
 import tempfile
 import time
 import unittest
@@ -22,6 +19,10 @@ class LatestReleaseTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.calls = self.root / "calls"
+        # Exercise the fixed system command without touching an actual host installation.
+        self.installer = self.root / "install.sh"
+        self.ops = self.root / "bin/ci-ops"
+        self.installer.write_text(INSTALL.read_text().replace("/usr/local/bin/ci-ops", str(self.ops)))
         curl = self.root / "curl"
         curl.write_text("""#!/bin/sh
 while [ "$1" != --output ]; do shift || exit 21; done
@@ -42,7 +43,7 @@ esac
 
     def install(self, *args, release='{"tag_name":"v1.2.3"}'):
         return subprocess.run(
-            ["sh", INSTALL, *args],
+            ["sh", self.installer, *args],
             env={
                 **os.environ,
                 "PATH": f"{self.root}:{os.environ['PATH']}",
@@ -56,15 +57,9 @@ esac
         )
 
     def test_resolves_one_stable_tag_and_forwards_options(self):
-        for args in ((), ("--daily-cleanup",), ("--prefix", "/tmp/example")):
+        for args in ((), ("--prefix", "/tmp/example")):
             self.calls.unlink(missing_ok=True)
             result = self.install(*args)
-            if "--daily-cleanup" in args and (
-                os.geteuid() != 0 or not Path("/etc/debian_version").exists()
-            ):
-                self.assertNotEqual(result.returncode, 0)
-                self.assertFalse(self.calls.exists(), "denied setup must not fetch an installer")
-                continue
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.split(), ["selected", "1.2.3", *args])
             self.assertEqual(len(self.calls.read_text().splitlines()), 2)
@@ -90,59 +85,52 @@ esac
         self.assertIn("/releases/download/v1.2.3/", self.calls.read_text())
         self.assertNotIn("latest", self.calls.read_text())
 
+    def test_service_setup_never_fetches_or_installs_missing_tools(self):
+        for options in ((), ("1.2.3",), ("1.2.3", "--from-dir", self.root)):
+            with self.subTest(options=options):
+                self.calls.unlink(missing_ok=True)
+                result = self.install(*options, "--daily-cleanup")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertFalse(self.calls.exists())
+                self.assertFalse(self.ops.exists())
+
     @unittest.skipUnless(
         os.geteuid() == 0 and Path("/etc/debian_version").exists(), "requires Debian root"
     )
-    def test_cancelling_public_installer_waits_for_daily_rollback(self):
-        arch = "amd64" if platform.machine() == "x86_64" else "arm64"
-        base = f"ci-utils_1.2.3_linux_{arch}"
+    def test_daily_job_uses_installed_client_and_preserves_cancellation(self):
         entry = stage_release(self.root)
-        # Use the real unit activation and rollback paths with a controlled runner probe.
-        entry.with_name("activate.py").write_text("""
-import os, sys, time
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from lib.installation import service
-
-root = Path(os.environ["ASSETS"])
-def run(*args, check=True):
-    if args[-1] == "plan":
-        (root / "ready").touch()
-        deadline = time.monotonic() + 5
-        while not (root / "finish-plan").exists() and time.monotonic() < deadline:
-            time.sleep(0.01)
-    if args[1] == "disable" and args[-1] == service.SOCKET:
-        (root / "rolled-back").write_text(str(Path(__file__).resolve(strict=True)))
-
-service.run = run
-try:
-    with service.termination_checks() as check:
-        with service.activate_units(root, [service.SOCKET, service.TIMER], check):
-            (root / "committed").touch()
-except InterruptedError:
-    sys.exit(2)
+        self.ops.parent.mkdir()
+        self.ops.symlink_to(entry.parents[2] / "bin/ci-ops")
+        # Run the real CLI, signal handling and rollback with isolated systemd calls.
+        with entry.with_name("service.py").open("a") as service:
+            service.write("""
+def install(required_version):
+    root = Path(os.environ["ASSETS"])
+    def command(*args, check=True):
+        if args[-1] == "plan":
+            import time
+            (root / "ready").write_text(str(required_version))
+            deadline = time.monotonic() + 5
+            while not (root / "finish-plan").exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+        if args[1] == "disable" and args[-1] == SOCKET:
+            (root / "rolled-back").touch()
+    global run
+    run = command
+    try:
+        with termination_checks() as check:
+            with activate_units(root, [SOCKET, TIMER], check):
+                (root / "committed").touch()
+    except InterruptedError:
+        raise SystemExit(2)
 """)
-        archive = self.root / (base + ".tar.gz")
-        with tarfile.open(archive, "w:gz") as tar:
-            tar.add(entry.parents[2], arcname=base)
-        (self.root / "ci-utils_1.2.3_SHA256SUMS").write_text(
-            f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n"
-        )
-        (self.root / "install.sh").symlink_to(INSTALL)
-        (self.root / "curl").write_text("""#!/bin/sh
-while [ "$1" != --output ]; do shift || exit 21; done
-case "$3" in
-  */latest) echo '{"tag_name":"v1.2.3"}' >"$2" ;;
-  *) cp "$ASSETS/${3##*/}" "$2" ;;
-esac
-""")
-        env = {**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}", "ASSETS": str(self.root)}
+        env = {**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}",
+               "ASSETS": str(self.root), "CALLS": str(self.calls)}
         ready = self.root / "ready"
         finish = self.root / "finish-plan"
         rollback = self.root / "rolled-back"
-        pinned = ("1.2.3", "--from-dir", self.root)
         for options, signum in (
-            (pinned, signal.SIGTERM),
+            (("1.2.3",), signal.SIGTERM),
             ((), signal.SIGTERM),
             ((), signal.SIGHUP),
             ((), signal.SIGINT),
@@ -151,7 +139,7 @@ esac
                 ready.unlink(missing_ok=True)
                 finish.unlink(missing_ok=True)
                 rollback.unlink(missing_ok=True)
-                with subprocess.Popen(["sh", INSTALL, *options, "--daily-cleanup"], env=env) as child:
+                with subprocess.Popen(["sh", self.installer, *options, "--daily-cleanup"], env=env) as child:
                     try:
                         deadline = time.monotonic() + 10
                         while not ready.exists() and child.poll() is None and time.monotonic() < deadline:
@@ -163,6 +151,7 @@ esac
                     finally:
                         finish.touch()
                     self.assertNotEqual(child.wait(timeout=5), 0)
+                self.assertEqual(ready.read_text(), options[0] if options else "None")
                 self.assertTrue(rollback.exists(), "installer exited before rollback")
-                self.assertFalse(Path(rollback.read_text()).exists(), "staging leaked")
                 self.assertFalse((self.root / "committed").exists())
+                self.assertFalse(self.calls.exists())

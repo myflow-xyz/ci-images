@@ -19,6 +19,7 @@ CATALOG = """Supported maintenance commands:
   ci-utils-list          List supported ci-utils commands.
   ci-ops cleanup         Inspect the timer or request guarded daily cleanup.
     status|schedule|logs [--lines N] [--follow]|plan|run
+    install              Configure the Debian service locally as root.
   ci-docker-cleanup      Inspect or clean owned Docker resources.
     check|plan|apply|version (default: plan; apply requires the host adapter)
   ci-remove-images       Preview or remove old local CI image versions.

@@ -4,7 +4,7 @@ After=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 -IB /usr/local/libexec/ci-utils/current/lib/maintenance/operations.py scheduled
+ExecStart=/usr/bin/python3 -IB REPLACE_WITH_RELEASE/lib/maintenance/operations.py scheduled
 TimeoutStartSec=40min
 TimeoutStopSec=30s
 User=root

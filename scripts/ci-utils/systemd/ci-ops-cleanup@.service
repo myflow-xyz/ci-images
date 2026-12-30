@@ -4,7 +4,7 @@ CollectMode=inactive-or-failed
 
 [Service]
 StandardInput=socket
-ExecStart=/usr/bin/python3 -IB /usr/local/libexec/ci-utils/current/lib/maintenance/operations.py
+ExecStart=/usr/bin/python3 -IB REPLACE_WITH_RELEASE/lib/maintenance/operations.py
 User=root
 Group=root
 SupplementaryGroups=REPLACE_WITH_JOB_GID

@@ -1,6 +1,7 @@
 """Only the five reviewed requests may reach the system service."""
 
 import json
+from pathlib import Path
 import socket
 import subprocess
 import unittest
@@ -15,6 +16,7 @@ class OperationsTests(unittest.TestCase):
             self.assertEqual(operations.parse_request(command), command.split())
         for command in (
             "",
+            "install",
             "run --force",
             "start arbitrary",
             "plan --config /tmp/x",
@@ -26,6 +28,12 @@ class OperationsTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError, msg=command):
                 operations.parse_request(command)
+
+    def test_install_is_local_and_never_a_socket_request(self):
+        with patch("lib.installation.service.install") as setup, patch.object(socket, "socket") as sock:
+            self.assertEqual(operations.main(["cleanup", "install"]), 0)
+            setup.assert_called_once_with(None)
+            sock.assert_not_called()
 
     def test_client_distinguishes_missing_service_and_denied_access(self):
         for error, message in [(PermissionError(), "denied"), (FileNotFoundError(), "installed")]:
@@ -45,6 +53,8 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(code, 4)
         self.assertIn("busy", "".join(lines))
         self.assertEqual(command.call_count, 1)
+        adapter = Path(operations.__file__).resolve().parents[2] / "bin/ci-docker-maintenance"
+        self.assertEqual(command.call_args.args[0][0], str(adapter))
         self.assertEqual(
             command.call_args.args[0][1:], ["apply", "--profile", "runner", "--wait", "1s"]
         )

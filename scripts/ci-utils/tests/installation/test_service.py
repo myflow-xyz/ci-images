@@ -3,6 +3,7 @@
 import json
 import os
 import platform
+import shutil
 import signal
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from tests.maintenance.host_fixture import stage_release
 
 
 class ServiceTests(unittest.TestCase):
-    def stage_installation(self):
+    def stage_installation(self, *, fresh=False):
         if sys.platform != "linux" or os.geteuid() != 0:
             self.skipTest("requires Linux root")
         root = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
@@ -29,8 +30,10 @@ class ServiceTests(unittest.TestCase):
         template = root / "template"
         template.write_text("new unit")
         gate = service.Gate(root / "gate")
-        gate.initialize()
-        settings = {"gate_directory": str(gate.directory)}
+        if not fresh:
+            gate.initialize()
+            self.enterContext(patch.object(service, "check_worker"))
+        settings = {"gate_directory": str(gate.directory), "job_gid": 0}
         policy = {"endpoint": "unix:///var/run/docker.sock", "expected_daemon_id": "fixture"}
         arch = "amd64" if platform.machine() == "x86_64" else "arm64"
         entry = stage_release(root, sys.executable)
@@ -38,16 +41,18 @@ class ServiceTests(unittest.TestCase):
             json.dumps({"version": "1.0.0", "revision": "1" * 40, "arch": arch})
         )
         self.enterContext(patch.object(activate, "__file__", str(entry)))
-        self.enterContext(patch.multiple(service, __file__=str(entry), PREFIX=prefix, UNITS=units))
+        self.enterContext(patch.multiple(service, PREFIX=prefix, UNITS=units))
         self.enterContext(patch.object(service, "load_settings", return_value=(settings, policy)))
-        self.enterContext(patch.object(service, "check_worker"))
         templates = {timer: template, units / service.SOCKET: template}
         self.enterContext(patch.object(service, "prepare", return_value=templates))
-        activate.activate(prefix, "1.0.0", arch, "a" * 64, report=False)
+        with patch("builtins.print"):
+            activate.activate(prefix, "1.0.0", arch, "a" * 64)
+        self.release = (prefix / "libexec/ci-utils/current").resolve()
+        self.enterContext(patch.object(service, "__file__", str(self.release / "lib/installation/service.py")))
         return prefix, arch, gate
 
     def test_reinstall_preserves_stopped_dispatch_and_checks_active_socket(self):
-        prefix, arch, _ = self.stage_installation()
+        self.stage_installation()
         (service.UNITS / service.SOCKET).write_text("old socket")
         states = {service.TIMER: "inactive", service.SOCKET: "inactive"}
         probes = []
@@ -62,47 +67,124 @@ class ServiceTests(unittest.TestCase):
                 self.assertEqual(args, ("systemctl", "daemon-reload"))
 
         with patch.object(service, "run", run), patch("builtins.print"):
-            service.configure(activate.activate, prefix, "1.0.0", arch, "a" * 64)
+            service.configure()
             service.check_worker.assert_called_once()
             states[service.SOCKET] = "active"
-            service.configure(activate.activate, prefix, "1.0.0", arch, "a" * 64)
+            service.configure()
         self.assertEqual(probes, ["status", "schedule", "logs", "plan"])
 
-    def test_failed_plan_preserves_group_access_to_regular_adapter(self):
+    def test_service_only_reuses_the_existing_installation(self):
+        prefix, _, _ = self.stage_installation()
+
+        def snapshot():
+            return {
+                path: (path.lstat().st_ino, path.lstat().st_mtime_ns)
+                for path in prefix.rglob("*")
+            }
+
+        before = snapshot()
+        with patch.object(service, "run"), patch("builtins.print"):
+            service.configure("1.0.0")
+        self.assertEqual(snapshot(), before)
+        self.assertEqual((service.UNITS / service.TIMER).read_text(), "new unit")
+        self.assertTrue((service.UNITS / service.SOCKET).exists())
+
+    def test_fresh_install_uses_trusted_settings_and_restores_umask_on_worker_failure(self):
+        self.stage_installation(fresh=True)
+
+        def prepare(bundle, settings, gate, staging):
+            shutil.copytree(Path(__file__).resolve().parents[2] / "systemd", staging / "units")
+
+        def run(*args):
+            service.trusted_path(args[args.index("--config") + 1])
+            raise ValueError("worker check failed")
+
+        service.prepare.side_effect = prepare
+        self.addCleanup(os.umask, os.umask(0o002))
+        with patch.object(service, "run", run), self.assertRaisesRegex(ValueError, "worker check failed"):
+            service.configure()
+        self.assertEqual(os.umask(0o002), 0o002)
+
+    def test_manual_upgrade_does_not_change_the_scheduled_release(self):
         prefix, arch, _ = self.stage_installation()
-        adapter = prefix / "libexec/ci-utils/ci-docker-maintenance"
-        adapter.unlink()
-        adapter.write_text("old adapter")
-        os.chown(adapter, 0, 2001)
-        adapter.chmod(0o750)
-        before = adapter.stat()
+        source = Path(__file__).resolve().parents[2]
+        units = Path(activate.__file__).parents[2] / "systemd"
+        shutil.copytree(source / "systemd", units)
+        shutil.copyfile(source / "examples/maintenance" / service.TIMER, units / service.TIMER)
+        shutil.copytree(units, self.release / "systemd")
+        (service.UNITS / service.TIMER).unlink()
 
-        def run(*args, check=True):
-            if args[-1] == "plan":
-                raise ValueError("plan failed")
+        def command(*args, check=True):
+            return subprocess.CompletedProcess(args, 0, stdout="not-found", stderr="")
 
-        with patch.object(service, "run", run), self.assertRaisesRegex(ValueError, "plan failed"):
-            service.configure(activate.activate, prefix, "1.0.0", arch, "b" * 64)
+        def render(bundle, settings, gate, staging):
+            return service.render_units(bundle, 2001, staging)
 
-        self.assertEqual(adapter.stat().st_gid, 2001)
-        self.assertTrue(os.path.samestat(before, adapter.stat()))
-        self.assertEqual(adapter.stat().st_mode, before.st_mode)
+        service.prepare.side_effect = render
+        with patch.object(service, "run", command), patch("builtins.print"):
+            previous = os.umask(0o002)
+            try:
+                service.configure()
+            finally:
+                restored = os.umask(previous)
+            self.assertEqual(restored, 0o002)
+            # Only the CLI selection changes when a different archive becomes current.
+            activate.activate(prefix, "1.0.0", arch, "b" * 64)
+        upgraded = (prefix / "libexec/ci-utils/current").resolve()
+        self.assertNotEqual(upgraded, self.release)
+        workers = ("ci-ops-cleanup@.service", "ci-docker-maintenance-daily.service")
+        for name in workers:
+            unit = (service.UNITS / name).read_text()
+            self.assertIn(str(self.release / "lib/maintenance/operations.py"), unit)
+            self.assertIn("SupplementaryGroups=2001", unit)
+            self.assertNotIn("REPLACE_WITH", unit)
+        with self.assertRaisesRegex(ValueError, "install"):
+            service.configure()
+        # A separate invocation from the newly installed CLI moves both workers.
+        with (
+            patch.object(service, "__file__", str(upgraded / "lib/installation/service.py")),
+            patch.object(service, "run", command),
+            patch("builtins.print"),
+        ):
+            service.configure()
+        for name in workers:
+            self.assertIn(str(upgraded / "lib/maintenance/operations.py"), (service.UNITS / name).read_text())
 
-    def test_public_command_collision_leaves_the_existing_file_untouched(self):
-        prefix, arch, _ = self.stage_installation()
+    def test_runner_cannot_install_services(self):
+        with patch.object(os, "geteuid", return_value=1001), patch.object(service, "run") as run:
+            with self.assertRaisesRegex(ValueError, "administrator"):
+                service.configure()
+            run.assert_not_called()
+
+    def test_rejects_missing_mismatched_or_incomplete_installation_before_setup(self):
+        prefix, _, _ = self.stage_installation()
+        current = prefix / "libexec/ci-utils/current"
         command = prefix / "bin/ci-utils"
-        command.unlink()
-        command.write_text("operator command")
-        os.chown(command, 0, 2001)
-        before = command.stat()
-        with patch.object(service, "run") as run, self.assertRaisesRegex(SystemExit, "already in use"):
-            service.configure(activate.activate, prefix, "1.0.0", arch, "b" * 64)
-        run.assert_not_called()
-        self.assertEqual(command.stat().st_gid, 2001)
-        self.assertTrue(os.path.samestat(before, command.stat()))
+        with patch.object(service, "run") as run:
+            with self.assertRaisesRegex(ValueError, "version"):
+                service.configure("2.0.0")
+            target = current.readlink()
+            current.unlink()
+            with self.assertRaisesRegex(ValueError, "install"):
+                service.configure()
+            current.symlink_to(target)
+            command.unlink()
+            command.write_text("operator command")
+            with self.assertRaisesRegex(ValueError, "ci-utils"):
+                service.configure()
+            self.assertEqual(command.read_text(), "operator command")
+            service.prepare.assert_not_called()
+            run.assert_not_called()
+
+    def test_rejects_mismatched_release_digest_before_setup(self):
+        self.stage_installation()
+        (self.release / "lib/archive.sha256").write_text("b" * 64)
+        with self.assertRaisesRegex(ValueError, "digest"):
+            service.configure()
+        service.prepare.assert_not_called()
 
     def test_failed_final_gate_sync_restores_previous_installation(self):
-        prefix, arch, gate = self.stage_installation()
+        prefix, _, gate = self.stage_installation()
 
         def run(*args, check=True):
             if args[:2] == ("systemctl", "disable"):
@@ -116,7 +198,7 @@ class ServiceTests(unittest.TestCase):
 
         def fail_final_sync(path):
             if path == gate.directory and not (path / "maintenance.json").exists():
-                self.assertNotEqual(current.resolve(), previous)
+                self.assertEqual(current.resolve(), previous)
                 raise OSError("final gate sync failed")
             sync(path)
 
@@ -125,7 +207,7 @@ class ServiceTests(unittest.TestCase):
             patch.object(service.Gate, "_sync_directory", side_effect=fail_final_sync),
             self.assertRaisesRegex(OSError, "final gate sync failed"),
         ):
-            service.configure(activate.activate, prefix, "1.0.0", arch, "b" * 64)
+            service.configure()
 
         self.assertEqual(current.resolve(strict=True), previous)
         for command in (previous / "bin").iterdir():
@@ -143,7 +225,7 @@ class ServiceTests(unittest.TestCase):
                 self.assert_interrupted_install(signum)
 
     def assert_interrupted_install(self, signum):
-        prefix, arch, gate = self.stage_installation()
+        prefix, _, gate = self.stage_installation()
         current = prefix / "libexec/ci-utils/current"
         previous = current.resolve()
         marker = prefix / "command-finished"
@@ -163,7 +245,7 @@ class ServiceTests(unittest.TestCase):
                 self.assertTrue(marker.exists(), "rollback raced the active command")
 
         with patch.object(service, "run", run), self.assertRaises(InterruptedError):
-            service.configure(activate.activate, prefix, "1.0.0", arch, "b" * 64)
+            service.configure()
         self.assertEqual(signal.getsignal(signum), signal.SIG_IGN)
         self.assertEqual(current.resolve(strict=True), previous)
         self.assertEqual((service.UNITS / service.TIMER).read_text(), "old timer")
@@ -186,7 +268,7 @@ class ServiceTests(unittest.TestCase):
                 raise ValueError("plan failed")
 
         def install():
-            with service.rollback_files(root / "release") as replace:
+            with service.rollback_files() as replace:
                 pending = root / "pending"
                 pending.write_text("RemoveOnStop=yes\n")
                 replace(pending, socket_unit)
@@ -203,28 +285,24 @@ class ServiceTests(unittest.TestCase):
             install()
             self.assertTrue(socket.exists())
 
-    def test_restore_active_release_and_units_on_activation_failure(self):
+    def test_restore_units_on_activation_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            unit, current, entry = root / "cleanup.service", root / "current", root / "bin"
-            current.symlink_to("old")
+            unit, entry = root / "cleanup.service", root / "cleanup.timer"
             unit.write_text("old service")
             with (
                 self.assertRaisesRegex(RuntimeError, "failed"),
                 patch.object(service, "run"),
-                service.rollback_files(root / "release") as replace,
+                service.rollback_files() as replace,
             ):
                 pending = root / "pending"
                 pending.write_text("new service")
                 replace(pending, unit)
                 pending.symlink_to("new")
-                replace(pending, current)
-                pending.symlink_to("current")
                 replace(pending, entry)
                 raise RuntimeError("activation failed")
             self.assertFalse(entry.is_symlink())
             self.assertEqual(unit.read_text(), "old service")
-            self.assertEqual(str(current.readlink()), "old")
 
     def test_declines_unreviewed_system_paths_and_incomplete_coverage(self):
         settings = {
