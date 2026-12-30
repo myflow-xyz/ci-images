@@ -1,17 +1,20 @@
-"""Install the Debian timer and the fixed ci-runner socket with a verified release."""
+"""Configure the Debian timer and ci-runner socket from the installed system release."""
 
 import configparser
 import contextlib
+import fcntl
 import grp
 import json
 import os
 import pwd
+import re
 import shutil
 import signal
 import subprocess
 import tempfile
 from pathlib import Path
 
+from lib.installation.activate import verify_release
 from lib.maintenance.ci_docker_gate import Gate, GateError
 from lib.maintenance.ci_docker_maintenance import load_settings, trusted_path
 from lib.maintenance.operations import TIMER
@@ -42,8 +45,7 @@ def run(*args, check=True):
 
 
 @contextlib.contextmanager
-def rollback_files(release):
-    new_release = not release.exists()
+def rollback_files():
     with contextlib.ExitStack() as staging:
         changed = []
 
@@ -65,15 +67,12 @@ def rollback_files(release):
                     os.replace(backup, path)
                 else:
                     path.unlink(missing_ok=True)
-            # Never delete a release if restoring the previous selection failed.
-            if new_release:
-                shutil.rmtree(release, ignore_errors=True)
             if changed:
                 run("systemctl", "daemon-reload", check=False)
             raise
 
 
-def prepare(bundle, settings, gate):
+def prepare(bundle, settings, gate, staging):
     check_settings(settings)
     if not {"ID=debian", 'ID="debian"'}.intersection(
         Path("/etc/os-release").read_text().splitlines()
@@ -109,7 +108,11 @@ def prepare(bundle, settings, gate):
         if gate.directory.stat().st_gid != group:
             raise ValueError("gate group does not match job_gid")
 
-    rendered = bundle.parent / "units"
+    return render_units(bundle, group, staging)
+
+
+def render_units(bundle, group, staging):
+    rendered = staging / "units"
     rendered.mkdir()
     units = {}
     for name in (SOCKET, "ci-ops-cleanup@.service", TIMER, "ci-docker-maintenance-daily.service"):
@@ -119,8 +122,9 @@ def prepare(bundle, settings, gate):
             if not path.read_text().startswith(MARKER):
                 raise ValueError(f"refusing to replace unmanaged {name}")
         template = rendered / name
-        source = (bundle / "systemd" / name).read_text()
-        template.write_text(MARKER + source.replace("REPLACE_WITH_JOB_GID", str(group)))
+        source = trusted_path(bundle / "systemd" / name).read_text()
+        source = source.replace("REPLACE_WITH_JOB_GID", str(group))
+        template.write_text(MARKER + source.replace("REPLACE_WITH_RELEASE", str(bundle)))
         if not path.exists() and name in (SOCKET, TIMER):
             existing = run(
                 "systemctl", "show", name, "--property=LoadState", "--value", check=False
@@ -134,10 +138,10 @@ def prepare(bundle, settings, gate):
     return units
 
 
-def check_worker(bundle, settings, gate, install_dir):
-    # Use the packaged restrictions on the staged worker, before switching current.
+def check_worker(bundle, settings, gate, staging):
+    # Check the installed worker with the same restrictions as the daily service.
     unit = configparser.ConfigParser(interpolation=None)
-    unit.read(bundle.parent / "units/ci-docker-maintenance-daily.service")
+    unit.read(staging / "units/ci-docker-maintenance-daily.service")
     properties = []
     for key in (
         "SupplementaryGroups",
@@ -155,33 +159,29 @@ def check_worker(bundle, settings, gate, install_dir):
         properties.append(f"--property={key}={unit['Service'][key]}")
     path = SETTINGS
     if not gate.directory.exists():
-        staging = bundle.parent
         temporary = Gate(staging / "gate")
         temporary.initialize(settings["job_gid"])
         path = staging / "host.json"
         path.write_text(json.dumps(dict(settings, gate_directory=str(temporary.directory))))
         properties.append(f"--property=ReadWritePaths={staging}")
-    # Debian can mount /run noexec. Keep the probe with its worker on the install filesystem.
-    with tempfile.TemporaryDirectory(dir=trusted_path(install_dir, directory=True)) as temp:
-        library = shutil.copytree(bundle / "lib", Path(temp) / "lib")
-        run(
-            "systemd-run",
-            "--quiet",
-            "--collect",
-            "--wait",
-            "--pipe",
-            *properties,
-            "--property=RuntimeMaxSec=150",
-            "/usr/bin/python3",
-            "-IB",
-            library / "installation/run.py",
-            "ci-docker-maintenance",
-            "--config",
-            path,
-            "check",
-            "--profile",
-            "runner",
-        )
+    run(
+        "systemd-run",
+        "--quiet",
+        "--collect",
+        "--wait",
+        "--pipe",
+        *properties,
+        "--property=RuntimeMaxSec=150",
+        "/usr/bin/python3",
+        "-IB",
+        bundle / "lib/installation/run.py",
+        "ci-docker-maintenance",
+        "--config",
+        path,
+        "check",
+        "--profile",
+        "runner",
+    )
 
 
 def remove_unused_gate(gate):
@@ -242,33 +242,64 @@ def activate_units(prefix, new, check_cancelled):
         rollback.pop_all()
 
 
-def configure(activate, prefix, version, arch, digest):
+def installed_release(private, required_version):
     bundle = Path(__file__).resolve().parents[2]
-    private = prefix / "libexec/ci-utils"
-    release = private / "releases" / f"{version}-{digest}"
-    if prefix != PREFIX or os.geteuid() != 0:
-        raise ValueError("daily service requires administrator installation in /usr/local")
-    for path in (
-        prefix,
-        prefix / "bin",
-        prefix / "libexec",
-        private,
-        private / "releases",
-        release,
-        UNITS,
+    current = private / "current"
+    if not current.is_symlink() or current.resolve() != bundle or bundle.parent != private / "releases":
+        raise ValueError("install ci-utils system-wide in /usr/local first")
+    digest = trusted_path(bundle / "lib/archive.sha256").read_text().strip()
+    version, _, suffix = bundle.name.partition("-")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or not (
+        re.fullmatch(r"[a-f0-9]{64}", digest) and suffix == digest
     ):
-        if os.path.lexists(path):
-            trusted_path(path, directory=True)
-            if not os.access(path, os.W_OK):
-                raise ValueError(f"cannot write {path}")
-    settings, policy = load_settings(SETTINGS)
-    if policy["endpoint"] != "unix:///var/run/docker.sock":
-        raise ValueError("the packaged service requires unix:///var/run/docker.sock")
-    gate = Gate(settings["gate_directory"])
-    units = prepare(bundle, settings, gate)
-    (bundle / "lib/archive.sha256").write_text(digest + "\n")
-    install_dir = next(path for path in release.parents if path.is_dir())
-    check_worker(bundle, settings, gate, install_dir)
+        raise ValueError("installed release version or digest does not match its directory")
+    if required_version is not None and version != required_version:
+        raise ValueError(f"installed ci-utils version is {version}, expected {required_version}")
+    arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[os.uname().machine]
+    for path in (
+        "lib/build.json",
+        "lib/installation/run.py",
+        "lib/maintenance/operations.py",
+        "lib/maintenance/ci-buildkit-probe",
+    ):
+        trusted_path(bundle / path)
+    verify_release(bundle, version, arch)
+    public = trusted_path(PREFIX / "bin", directory=True)
+    for name in ("ci-utils", "ci-ops", "ci-docker-maintenance"):
+        entry = trusted_path(bundle / "bin" / name)
+        if (public / name).resolve() != entry or not os.access(entry, os.X_OK):
+            raise ValueError(f"reinstall system-wide ci-utils to restore {public / name}")
+    return bundle, version, arch, digest
+
+
+def configure(required_version=None):
+    if os.geteuid() != 0:
+        raise ValueError("daily service setup requires a Debian administrator")
+    private = trusted_path(PREFIX / "libexec/ci-utils", directory=True)
+    lock = os.open(private, os.O_RDONLY | os.O_DIRECTORY)
+    # Direct ci-ops installs must create trusted files even without install.sh.
+    previous_umask = os.umask(0o022)
+    try:
+        # Use the same lock as CLI activation. Never switch the installed tools here.
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        bundle, version, arch, digest = installed_release(private, required_version)
+        trusted_path(UNITS, directory=True)
+        settings, policy = load_settings(SETTINGS)
+        if policy["endpoint"] != "unix:///var/run/docker.sock":
+            raise ValueError("the packaged service requires unix:///var/run/docker.sock")
+        gate = Gate(settings["gate_directory"])
+        with tempfile.TemporaryDirectory(dir="/run") as work:
+            staging = Path(work)
+            units = prepare(bundle, settings, gate, staging)
+            check_worker(bundle, settings, gate, staging)
+            install_units(units, gate, settings["job_gid"], policy["expected_daemon_id"], digest)
+    finally:
+        os.umask(previous_umask)
+        os.close(lock)
+    print(f"Configured daily cleanup for ci-runner using installed ci-utils {version} (linux/{arch}).")
+
+
+def install_units(units, gate, group, daemon, digest):
     new = [name for name in (SOCKET, TIMER) if not (UNITS / name).exists()]
     if not (UNITS / SOCKET).exists() and os.path.lexists("/run/ci-ops-cleanup.sock"):
         raise ValueError("refusing to replace an existing cleanup socket")
@@ -281,18 +312,17 @@ def configure(activate, prefix, version, arch, digest):
         # Publish a fully initialized gate, never a half-built set of locks.
         with tempfile.TemporaryDirectory(dir=gate.directory.parent) as temp:
             staged = Gate(Path(temp) / "gate")
-            staged.initialize(settings["job_gid"])
+            staged.initialize(group)
             staged.directory.rename(gate.directory)
     try:
         # Commit files and units only after the gate has finalized the lease.
         with termination_checks() as check_cancelled, contextlib.ExitStack() as installation:
-            with gate.maintenance(policy["expected_daemon_id"], digest, 1) as lease:
+            with gate.maintenance(daemon, digest, 1) as lease:
                 try:
                     check_cancelled()
                     # Retain the activity lock through rollback even if the final sync fails.
                     installation.callback(os.close, os.dup(lease.descriptor))
-                    replace = installation.enter_context(rollback_files(release))
-                    activate(prefix, version, arch, digest, report=False, replace=replace)
+                    replace = installation.enter_context(rollback_files())
                     for path, template in units.items():
                         with tempfile.TemporaryDirectory(dir=UNITS) as staging:
                             target = Path(staging) / path.name
@@ -301,7 +331,7 @@ def configure(activate, prefix, version, arch, digest):
                     check_cancelled()
                     run("systemctl", "daemon-reload")
                     if not preserve_stopped_socket:
-                        installation.enter_context(activate_units(prefix, new, check_cancelled))
+                        installation.enter_context(activate_units(PREFIX, new, check_cancelled))
                 finally:
                     lease.complete()
             check_cancelled()
@@ -309,15 +339,14 @@ def configure(activate, prefix, version, arch, digest):
         if new_gate:
             remove_unused_gate(gate)
         raise
-    print(f"Installed ci-utils {version} (linux/{arch}) with daily cleanup for ci-runner.")
     if preserve_stopped_socket:
         print("The cleanup socket remains stopped. Skipped live ci-runner access checks.")
     else:
         print("Check the timer with ci-ops cleanup schedule.")
 
 
-def install(*args):
+def install(required_version):
     try:
-        configure(*args)
+        configure(required_version)
     except (OSError, KeyError, ValueError, GateError, subprocess.SubprocessError) as error:
         raise SystemExit(f"ci-utils: daily service setup failed: {error}") from error

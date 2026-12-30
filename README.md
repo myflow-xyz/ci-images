@@ -53,7 +53,7 @@ Browse [the documentation index](docs/index.md) for detailed image contracts. Us
 
 ## Upgrade runner images
 
-Install or update the native tools under your runner account. In a trusted checkout, run `sh scripts/ci-utils/install.sh`. On a fresh runner, download the installer in a private directory and run it there.
+For manual use, install or update the native tools under your runner account. If this host will run scheduled cleanup, use the [system-wide installation](#daily-docker-cleanup-on-debian) below. In a trusted checkout, run `sh scripts/ci-utils/install.sh`. On a fresh runner, download the installer in a private directory and run it there.
 
 ```bash
 curl -fsSL --proto '=https' --proto-redir '=https' \
@@ -73,13 +73,21 @@ This refreshes cached MyFlow images and removes eligible older tags after verify
 
 ## Daily Docker cleanup on Debian
 
-On a [prepared runner](docs/maintenance.md#debian-runner-setup), an administrator can install the latest tools and enable cleanup in one step from a trusted checkout. This is an alternative to the per-user installation above.
+**1. Install the commands.** Run this once in an empty, private directory outside CI workspaces. This installs all manual tools, including `ci-ops`, under `/usr/local`. It leaves systemd unchanged.
 
 ```bash
-sudo sh scripts/ci-utils/install.sh --daily-cleanup
+curl -fsSL --proto '=https' --proto-redir '=https' \
+  https://raw.githubusercontent.com/myflow-xyz/ci-images/main/scripts/ci-utils/install.sh \
+  -o ci-utils-install.sh && sudo sh ci-utils-install.sh
 ```
 
-Run these commands as `ci-runner`. The preview leaves Docker resources unchanged.
+**2. Install the optional service.** After [preparing the runner](docs/maintenance.md#debian-runner-setup), run this as a separate administrator job on the same host. It uses the installed tools without downloading or upgrading them.
+
+```bash
+sudo /usr/local/bin/ci-ops cleanup install
+```
+
+Run these checks as `ci-runner` without `sudo`. They leave Docker resources unchanged.
 
 ```bash
 ci-ops cleanup status

@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 SOCKET = "/run/ci-ops-cleanup.sock"
-ADAPTER = "/usr/local/libexec/ci-utils/ci-docker-maintenance"
+ADAPTER = str(Path(__file__).resolve().parents[2] / "bin/ci-docker-maintenance")
 TIMER = "ci-docker-maintenance-daily.timer"
 JOURNAL = [
     "/usr/bin/journalctl",
@@ -47,6 +47,13 @@ def main(argv=None):
         "cleanup", help="Daily Docker maintenance"
     )
     actions = cleanup.add_subparsers(dest="action")
+    setup = actions.add_parser(
+        "install",
+        help="Configure the local Debian service as root",
+        description="Use the installed system-wide ci-utils release to configure daily cleanup as root.",
+        allow_abbrev=False,
+    )
+    setup.add_argument("--require-version", metavar="X.Y.Z", help="Require this installed release")
     for name, description in ACTIONS.items():
         command = actions.add_parser(
             name, help=description, description=description, allow_abbrev=False
@@ -57,6 +64,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not getattr(args, "action", None):
         (cleanup if args.resource else parser).print_help()
+        return 0
+    if args.action == "install":
+        # Installation is local. The socket accepts only the five runner operations.
+        from lib.installation.service import install
+
+        install(args.require_version)
         return 0
     request = args.action
     if request == "logs":

@@ -17,11 +17,12 @@ fail() {
 	exit 2
 }
 
-usage='install.sh [X.Y.Z] [--prefix ABSOLUTE_PATH] [--from-dir TRUSTED_RELEASE_DIRECTORY] [--daily-cleanup]'
+usage='install.sh [X.Y.Z] [--prefix ABSOLUTE_PATH] [--from-dir TRUSTED_RELEASE_DIRECTORY]
+       install.sh [X.Y.Z] --daily-cleanup'
 [[ ${1:-} != --help ]] || {
 	echo "$usage"
 	echo 'Without X.Y.Z, install the latest stable CI Utils release. Offline --from-dir requires a version.'
-	echo 'Use --daily-cleanup only for administrator setup on a prepared Debian runner.'
+	echo 'On prepared Debian hosts, --daily-cleanup uses the installed system tools. X.Y.Z must match if supplied.'
 	exit 0
 }
 stable='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
@@ -55,6 +56,18 @@ while (($#)); do
 	shift 2
 done
 
+if "$daily"; then
+	[[ $(uname -s) == Linux && $EUID == 0 && -f /etc/debian_version ]] || fail '--daily-cleanup requires a Debian administrator'
+	[[ -z $prefix || $prefix == /usr/local ]] || fail '--daily-cleanup requires /usr/local'
+	[[ -z $source_dir ]] || fail 'use --from-dir to install ci-utils first, then run --daily-cleanup separately'
+	ops=/usr/local/bin/ci-ops
+	[[ -x $ops ]] || fail 'install ci-utils system-wide with sudo sh ci-utils-install.sh first'
+	if [[ -n $version ]]; then
+		exec "$ops" cleanup install --require-version "$version"
+	fi
+	exec "$ops" cleanup install
+fi
+
 [[ -n $version || -z $source_dir ]] || fail '--from-dir requires an explicit X.Y.Z version'
 command -v python3 >/dev/null || fail 'requires Python >= 3.9 (detected: missing)'
 python3 -Ic 'import sys; sys.exit(sys.version_info < (3, 9))' ||
@@ -63,42 +76,11 @@ python3 -Ic 'import sys; sys.exit(sys.version_info < (3, 9))' ||
 for tool in uname readlink docker curl tar gzip mktemp cp rm; do
 	command -v "$tool" >/dev/null || fail "requires executable $tool (detected: missing)"
 done
-if "$daily"; then
-	[[ $(uname -s) == Linux && $EUID == 0 && -f /etc/debian_version ]] || fail '--daily-cleanup requires a Debian administrator'
-	[[ -z $prefix || $prefix == /usr/local ]] || fail '--daily-cleanup requires /usr/local'
-	work=$(mktemp -d /run/ci-utils-install.XXXXXXXX)
-else
-	work=$(mktemp -d)
-fi
+work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 download() {
 	curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
 		--output "$1" "$2"
-}
-
-cancel_install() {
-	trap '' HUP INT TERM
-	local child=${!:-}
-	if [[ -n $child ]]; then
-		kill -s "$1" "$child" 2>/dev/null || true
-		wait "$child" || true
-	fi
-	exit "$2"
-}
-
-run_installer() {
-	if ! "$daily"; then
-		"$@"
-		return
-	fi
-	# Bash can run traps during wait. Keep staging until the child finishes rollback.
-	trap 'cancel_install HUP 129' HUP
-	# Background shells can inherit an ignored SIGINT.
-	trap 'cancel_install TERM 130' INT
-	trap 'cancel_install TERM 143' TERM
-	"$@" &
-	wait "$!"
-	trap - HUP INT TERM
 }
 
 # Resolve once, then hand the pinned version to the installer from that release.
@@ -117,7 +99,7 @@ print(tag)
 ' "$work/release.json") || fail 'cannot identify the latest stable CI Utils release'
 	[[ $tag == v* && ${tag#v} =~ $stable ]] || fail 'expected a stable vX.Y.Z release'
 	download "$work/install.sh" "https://raw.githubusercontent.com/myflow-xyz/ci-images/$tag/scripts/ci-utils/install.sh"
-	run_installer sh "$work/install.sh" "${tag#v}" "${options[@]}"
+	sh "$work/install.sh" "${tag#v}" "${options[@]}"
 	exit 0
 fi
 runner="$(uname -s)/$(uname -m)"
@@ -178,9 +160,5 @@ done <"$work/$sums"
 	tar --no-same-owner -xzf "$archive"
 	[[ -f $base/lib/installation/activate.py ]] || fail "archive does not contain the expected version $version and architecture $arch"
 )
-if "$daily"; then
-	[[ -f $work/$base/lib/installation/service.py ]] || fail 'this release does not support daily cleanup'
-	user_directory=(--daily-cleanup)
-fi
-run_installer python3 -IB "$work/$base/lib/installation/activate.py" "$prefix" "$version" "$arch" "$digest" "${user_directory[@]}"
+python3 -IB "$work/$base/lib/installation/activate.py" "$prefix" "$version" "$arch" "$digest" "${user_directory[@]}"
 CI_UTILS_INSTALL
