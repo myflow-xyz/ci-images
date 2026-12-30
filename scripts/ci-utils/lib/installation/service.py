@@ -277,6 +277,8 @@ def configure(required_version=None):
         raise ValueError("daily service setup requires a Debian administrator")
     private = trusted_path(PREFIX / "libexec/ci-utils", directory=True)
     lock = os.open(private, os.O_RDONLY | os.O_DIRECTORY)
+    # Direct ci-ops installs must create trusted files even without install.sh.
+    previous_umask = os.umask(0o022)
     try:
         # Use the same lock as CLI activation. Never switch the installed tools here.
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -292,6 +294,7 @@ def configure(required_version=None):
             check_worker(bundle, settings, gate, staging)
             install_units(units, gate, settings["job_gid"], policy["expected_daemon_id"], digest)
     finally:
+        os.umask(previous_umask)
         os.close(lock)
     print(f"Configured daily cleanup for ci-runner using installed ci-utils {version} (linux/{arch}).")
 

@@ -18,7 +18,7 @@ from tests.maintenance.host_fixture import stage_release
 
 
 class ServiceTests(unittest.TestCase):
-    def stage_installation(self):
+    def stage_installation(self, *, fresh=False):
         if sys.platform != "linux" or os.geteuid() != 0:
             self.skipTest("requires Linux root")
         root = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
@@ -30,7 +30,9 @@ class ServiceTests(unittest.TestCase):
         template = root / "template"
         template.write_text("new unit")
         gate = service.Gate(root / "gate")
-        gate.initialize()
+        if not fresh:
+            gate.initialize()
+            self.enterContext(patch.object(service, "check_worker"))
         settings = {"gate_directory": str(gate.directory), "job_gid": 0}
         policy = {"endpoint": "unix:///var/run/docker.sock", "expected_daemon_id": "fixture"}
         arch = "amd64" if platform.machine() == "x86_64" else "arm64"
@@ -41,7 +43,6 @@ class ServiceTests(unittest.TestCase):
         self.enterContext(patch.object(activate, "__file__", str(entry)))
         self.enterContext(patch.multiple(service, PREFIX=prefix, UNITS=units))
         self.enterContext(patch.object(service, "load_settings", return_value=(settings, policy)))
-        self.enterContext(patch.object(service, "check_worker"))
         templates = {timer: template, units / service.SOCKET: template}
         self.enterContext(patch.object(service, "prepare", return_value=templates))
         with patch("builtins.print"):
@@ -88,6 +89,22 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual((service.UNITS / service.TIMER).read_text(), "new unit")
         self.assertTrue((service.UNITS / service.SOCKET).exists())
 
+    def test_fresh_install_uses_trusted_settings_and_restores_umask_on_worker_failure(self):
+        self.stage_installation(fresh=True)
+
+        def prepare(bundle, settings, gate, staging):
+            shutil.copytree(Path(__file__).resolve().parents[2] / "systemd", staging / "units")
+
+        def run(*args):
+            service.trusted_path(args[args.index("--config") + 1])
+            raise ValueError("worker check failed")
+
+        service.prepare.side_effect = prepare
+        self.addCleanup(os.umask, os.umask(0o002))
+        with patch.object(service, "run", run), self.assertRaisesRegex(ValueError, "worker check failed"):
+            service.configure()
+        self.assertEqual(os.umask(0o002), 0o002)
+
     def test_manual_upgrade_does_not_change_the_scheduled_release(self):
         prefix, arch, _ = self.stage_installation()
         source = Path(__file__).resolve().parents[2]
@@ -105,7 +122,12 @@ class ServiceTests(unittest.TestCase):
 
         service.prepare.side_effect = render
         with patch.object(service, "run", command), patch("builtins.print"):
-            service.configure()
+            previous = os.umask(0o002)
+            try:
+                service.configure()
+            finally:
+                restored = os.umask(previous)
+            self.assertEqual(restored, 0o002)
             # Only the CLI selection changes when a different archive becomes current.
             activate.activate(prefix, "1.0.0", arch, "b" * 64)
         upgraded = (prefix / "libexec/ci-utils/current").resolve()
