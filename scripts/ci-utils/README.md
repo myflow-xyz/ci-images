@@ -8,7 +8,7 @@ Put the command directory on `PATH` (`~/.local/bin` for a per-user install) and 
 ci-utils-list
 ```
 
-For an opt-in system timer, see [Debian runner setup](../../docs/maintenance.md#debian-runner-setup). Use `ci-ops cleanup --help` for daily operations as `ci-runner`.
+Installing the commands leaves systemd unchanged. The optional [Debian service job](../../docs/maintenance.md#debian-runner-setup) requires a system-wide CLI installation first. After setup, use `ci-ops cleanup --help` for daily operations as `ci-runner`.
 
 CLI-only installation checks for Docker CLI and Buildx and can run with the daemon stopped. After installation, the catalog, version report and Linux Go and pnpm cache commands run offline. Image refresh, retirement and Docker resource cleanup need access to the selected Linux daemon.
 

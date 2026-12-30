@@ -24,8 +24,7 @@ def verify_probe(path, arch):
         )
 
 
-def activate(prefix, version, arch, digest, user_directory=None, *, report=True, replace=os.replace):
-    bundle = Path(__file__).resolve().parents[2]
+def verify_release(bundle, version, arch):
     build = json.loads((bundle / "lib/build.json").read_text())
     if (build.get("os", "linux"), build["version"], build["arch"]) != (
         sys.platform,
@@ -35,7 +34,14 @@ def activate(prefix, version, arch, digest, user_directory=None, *, report=True,
         sys.exit("ci-utils: release OS, version, revision or architecture mismatch")
     if sys.platform == "linux":
         verify_probe(bundle / "lib/maintenance/ci-buildkit-probe", arch)
+    return build
 
+
+def activate(prefix, version, arch, digest, user_directory=None):
+    bundle = Path(__file__).resolve().parents[2]
+    build = verify_release(bundle, version, arch)
+    if user_directory and not Path(user_directory).is_absolute():
+        sys.exit("ci-utils: install the CLI first, then run sudo /usr/local/bin/ci-ops cleanup install")
     public = prefix / "bin"
     private = Path(user_directory) if user_directory else prefix / "libexec/ci-utils"
     releases = private / "releases"
@@ -84,13 +90,12 @@ def activate(prefix, version, arch, digest, user_directory=None, *, report=True,
                 with tempfile.TemporaryDirectory(dir=link.parent) as temp:
                     pending = Path(temp) / "link"
                     pending.symlink_to(target)
-                    replace(pending, link)
+                    os.replace(pending, link)
     finally:
         os.close(lock)
-    if report:
-        print(
-            f"Installed ci-utils {version} ({sys.platform}/{arch}, revision {build['revision']}) in {public}"
-        )
+    print(
+        f"Installed ci-utils {version} ({sys.platform}/{arch}, revision {build['revision']}) in {public}"
+    )
     if sys.platform == "darwin" and str(public) not in os.get_exec_path():
         print(
             "Add this line to your shell startup file and run it in your current shell."
@@ -99,10 +104,4 @@ def activate(prefix, version, arch, digest, user_directory=None, *, report=True,
 
 
 if __name__ == "__main__":
-    if sys.argv[5:] == ["--daily-cleanup"]:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from lib.installation.service import install
-
-        install(activate, Path(sys.argv[1]), *sys.argv[2:5])
-    else:
-        activate(Path(sys.argv[1]), *sys.argv[2:])
+    activate(Path(sys.argv[1]), *sys.argv[2:])

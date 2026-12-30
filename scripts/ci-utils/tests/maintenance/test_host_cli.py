@@ -101,7 +101,7 @@ class HostCLITests(unittest.TestCase):
         self.policy.update(cache={"mode": "scheduled"}, pressure={"reserve_bytes": 1})
         self.settings["docker_cli"] = str(tools.path / "docker")
         self.save()
-        bundle = stage_release(work, tools.path / "ci-buildkit-probe").parents[2]
+        bundle = stage_release(self.root / "installed", tools.path / "ci-buildkit-probe").parents[2]
         (work / "units").mkdir()
         unit = "ci-docker-maintenance-daily.service"
         shutil.copyfile(ROOT / "scripts/ci-utils/systemd" / unit, work / "units" / unit)
@@ -115,7 +115,7 @@ class HostCLITests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
         with mock.patch.object(service, "run", launch):
-            service.check_worker(bundle, self.settings, gate, self.root)
+            service.check_worker(bundle, self.settings, gate, work)
         self.assertTrue(any(call[0] == "ci-buildkit-probe" for call in tools.calls()))
         self.assertFalse(gate.directory.exists())
 
