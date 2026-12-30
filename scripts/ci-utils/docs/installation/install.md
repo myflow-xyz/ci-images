@@ -17,7 +17,7 @@ The bootstrap uses the runner's OS and CPU to select `linux_amd64`, `linux_arm64
 ## Debian service installation
 
 1. Install the tools system-wide with [the download command](../../../../README.md#daily-docker-cleanup-on-debian) or `sudo sh scripts/ci-utils/install.sh` from a trusted checkout. To pin a release, use `sudo sh ci-utils-install.sh X.Y.Z`. Offline assets apply only to this step.
-2. Complete the [runner setup](../../../../docs/maintenance.md#debian-runner-setup). Run `sudo /usr/local/bin/ci-ops cleanup install` as a separate job. It configures the timer, service and local socket from the installed system release. It requires no checkout or network download. To require an exact version, add `--require-version X.Y.Z`.
+2. Run `sudo /usr/local/bin/ci-ops cleanup install` as a separate job. It creates missing default settings from the installed release and checks the host. Complete the [runner setup](../../../../docs/maintenance.md#debian-runner-setup) and repeat the command if it reports missing prerequisites or review items. It configures the timer, service and local socket without a checkout or network download. To require an exact version, add `--require-version X.Y.Z`.
 
 The current bootstrap also accepts `sudo sh ci-utils-install.sh --daily-cleanup` for step 2. An optional version before `--daily-cleanup` must match the installed release. Older bootstrap scripts can perform a combined installation. Use the installed `ci-ops` command to keep both jobs separate.
 

@@ -16,25 +16,38 @@ from pathlib import Path
 
 from lib.installation.activate import verify_release
 from lib.maintenance.ci_docker_gate import Gate, GateError
-from lib.maintenance.ci_docker_maintenance import load_settings, trusted_path
+from lib.maintenance.ci_docker_maintenance import (
+    load_settings,
+    trusted_json,
+    trusted_path,
+)
+from lib.maintenance.ci_docker_storage import uses_containerd
+from lib.maintenance.engine import Engine, Failure
 from lib.maintenance.operations import TIMER
 
 PREFIX = Path("/usr/local")
+OS_RELEASE = Path("/etc/os-release")
 UNITS = Path("/etc/systemd/system")
 SOCKET = "ci-ops-cleanup.socket"
 SETTINGS = "/etc/ci-utils/host.json"
+STATE = Path("/var/lib/ci-utils")
+DOCKER_SOCKET = Path("/var/run/docker.sock")
 MARKER = "# Installed by ci-utils --daily-cleanup\n"
 ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LC_ALL": "C"}
 
 
 def check_settings(settings):
-    if settings["gate_directory"] != "/var/lib/ci-utils/gate":
-        raise ValueError("the packaged service requires /var/lib/ci-utils/gate")
-    if any(
-        "REPLACE_WITH" in value
-        for value in [settings["admission_evidence"], *settings["participants"]]
+    if settings.get("gate_directory") != str(STATE / "gate"):
+        raise ValueError(f"the packaged service requires {STATE / 'gate'}")
+    participants = settings.get("participants")
+    if not isinstance(participants, list) or not participants or any(
+        not isinstance(value, str) or "REPLACE_WITH" in value
+        for value in [settings.get("admission_evidence"), *participants]
     ):
-        raise ValueError("review all daemon participants and job lifecycle evidence")
+        raise ValueError(
+            f"{SETTINGS}: verify job_gid and storage, list all participants and set "
+            "admission_evidence after testing full job lifecycles including teardown"
+        )
 
 
 def run(*args, check=True):
@@ -72,21 +85,29 @@ def rollback_files():
             raise
 
 
-def prepare(bundle, settings, gate, staging):
-    check_settings(settings)
-    if not {"ID=debian", 'ID="debian"'}.intersection(
-        Path("/etc/os-release").read_text().splitlines()
-    ):
-        raise ValueError("daily cleanup requires Debian")
-    account = pwd.getpwnam("ci-runner")
-    group = settings["job_gid"]
-    if (
-        account.pw_uid == 0
-        or group == 0
-        or grp.getgrnam("ci-runner").gr_gid != account.pw_gid
-        or group not in os.getgrouplist("ci-runner", account.pw_gid)
-    ):
-        raise ValueError("ci-runner needs its private group and the reviewed job group")
+def write_settings(path, values):
+    # Publish a complete document without replacing a file created concurrently.
+    with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+        pending = Path(staging) / path.name
+        pending.write_text(json.dumps(values, indent=2) + "\n")
+        os.link(pending, path)
+    print(f"Created {path} for review.", flush=True)
+
+
+def runner_groups(issues):
+    groups = []
+    try:
+        account = pwd.getpwnam("ci-runner")
+        if account.pw_uid != 0 and grp.getgrnam("ci-runner").gr_gid == account.pw_gid:
+            groups = os.getgrouplist("ci-runner", account.pw_gid)
+    except KeyError:
+        pass
+    if not groups:
+        issues.append("provision the ci-runner account with its private group")
+    return groups
+
+
+def check_service_tools(issues):
     for path in (
         "/usr/bin/python3",
         "/usr/bin/journalctl",
@@ -96,11 +117,111 @@ def prepare(bundle, settings, gate, staging):
         "/usr/sbin/runuser",
     ):
         if not os.access(path, os.X_OK):
-            raise ValueError(f"missing service prerequisite: {path}")
-    if run("systemctl", "is-active", "--quiet", "docker.service", check=False).returncode:
-        raise ValueError("Docker must already be active")
-    if not Path("/var/run/docker.sock").is_socket():
-        raise ValueError("Docker socket is missing")
+            issues.append(f"missing service prerequisite: {path}")
+
+
+def docker_info(issues):
+    if not os.access("/usr/bin/systemctl", os.X_OK) or run(
+        "systemctl", "is-active", "--quiet", "docker.service", check=False
+    ).returncode:
+        issues.append("start the local Docker service (docker.service)")
+    elif not DOCKER_SOCKET.is_socket() or DOCKER_SOCKET.stat().st_uid != 0:
+        issues.append(f"provide a root-owned Docker socket at {DOCKER_SOCKET}")
+    else:
+        try:
+            return Engine(f"unix://{DOCKER_SOCKET}").preflight()
+        except Failure as error:
+            issues.append(str(error))
+    return None
+
+
+def detect_host(settings, groups, info, issues):
+    with contextlib.suppress(KeyError):
+        group = grp.getgrnam("mfci").gr_gid
+        if group and group in groups:
+            settings["job_gid"] = group
+    binary = shutil.which("docker", path=ENV["PATH"])
+    if binary:
+        settings["docker_cli"] = str(trusted_path(Path(binary).resolve(strict=True)))
+    if info:
+        storage = settings["storage"]
+        root = info.get("DockerRootDir")
+        if isinstance(root, str) and Path(root).is_absolute():
+            storage["docker"] = root
+        else:
+            issues.append("Docker must report an absolute DockerRootDir")
+        try:
+            if not uses_containerd(info):
+                storage["containerd"] = None
+        except GateError as error:
+            issues.append(str(error))
+
+
+def ensure_settings(bundle, groups, info, issues):
+    host = Path(SETTINGS)
+    examples = bundle / "examples/maintenance"
+    if not os.path.lexists(host):
+        settings = trusted_json(examples / host.name)
+        detect_host(settings, groups, info, issues)
+        write_settings(host, settings)
+    settings = trusted_json(host)
+    if not isinstance(settings, dict) or not isinstance(settings.get("policy_path"), str):
+        raise GateError(2, f"{host} must specify policy_path")
+    policy_path = Path(settings["policy_path"])
+    if policy_path == host.with_name("cleanup.json") and not os.path.lexists(policy_path):
+        policy = trusted_json(examples / policy_path.name)
+        if info:
+            policy["expected_daemon_id"] = info["ID"]
+        write_settings(policy_path, policy)
+    policy = trusted_json(policy_path)
+    if not isinstance(policy, dict):
+        raise GateError(2, f"{policy_path} must be a JSON object")
+    return settings, policy
+
+
+def service_settings(bundle):
+    if not {"ID=debian", 'ID="debian"'}.intersection(OS_RELEASE.read_text().splitlines()):
+        raise ValueError("daily cleanup requires Debian")
+    for directory in (Path(SETTINGS).parent, STATE):
+        trusted_path(directory.parent, directory=True)
+        directory.mkdir(exist_ok=True)
+        trusted_path(directory, directory=True)
+
+    issues = []
+    check_service_tools(issues)
+    groups = runner_groups(issues)
+    info = docker_info(issues)
+    settings, policy = ensure_settings(bundle, groups, info, issues)
+
+    binary = settings.get("docker_cli")
+    if not isinstance(binary, str) or not os.access(binary, os.X_OK):
+        issues.append(f"{SETTINGS}: set docker_cli to the trusted Docker executable's absolute path")
+    group = settings.get("job_gid")
+    if type(group) is not int or group == 0 or group not in groups:
+        issues.append(f"{SETTINGS}: set job_gid to a reviewed group that includes ci-runner")
+    try:
+        check_settings(settings)
+    except ValueError as error:
+        issues.append(str(error))
+    policy_path = settings["policy_path"]
+    identity = policy.get("expected_daemon_id")
+    if not identity or identity == "REPLACE_WITH_DAEMON_ID":
+        issues.append(f"{policy_path}: set expected_daemon_id to the local Docker daemon ID")
+    elif info and identity != info["ID"]:
+        issues.append(f"{policy_path}: expected_daemon_id does not match the local Docker daemon")
+    pressure = policy.get("pressure", {})
+    if isinstance(pressure, dict) and pressure.get("reserve_bytes") is None:
+        issues.append(f"{policy_path}: set pressure.reserve_bytes for peak concurrent jobs plus a margin")
+    if issues:
+        raise ValueError(
+            "prerequisites need attention\n- " + "\n- ".join(issues)
+            + "\nResolve these items and rerun sudo /usr/local/bin/ci-ops cleanup install."
+        )
+    return load_settings(SETTINGS)
+
+
+def prepare(bundle, settings, gate, staging):
+    group = settings["job_gid"]
     if gate.directory.exists():
         state = gate.status()
         if state["jobs"] or state["maintenance"]:
@@ -283,8 +404,8 @@ def configure(required_version=None):
         # Use the same lock as CLI activation. Never switch the installed tools here.
         fcntl.flock(lock, fcntl.LOCK_EX)
         bundle, version, arch, digest = installed_release(private, required_version)
+        settings, policy = service_settings(bundle)
         trusted_path(UNITS, directory=True)
-        settings, policy = load_settings(SETTINGS)
         if policy["endpoint"] != "unix:///var/run/docker.sock":
             raise ValueError("the packaged service requires unix:///var/run/docker.sock")
         gate = Gate(settings["gate_directory"])

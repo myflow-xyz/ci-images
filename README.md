@@ -87,7 +87,9 @@ curl -fsSL --proto '=https' --proto-redir '=https' \
 sudo /usr/local/bin/ci-ops cleanup install
 ```
 
-Run these checks as `ci-runner` without `sudo`. They leave Docker resources unchanged.
+On first use, the command creates missing files in `/etc/ci-utils` and lists what needs review. Complete the [host and policy settings](docs/maintenance.md#debian-runner-setup) and repeat the command. It preserves existing files and leaves the timer unchanged if prerequisites fail.
+
+After installation succeeds, run these checks as `ci-runner` without `sudo`. They leave Docker resources unchanged.
 
 ```bash
 ci-ops cleanup status

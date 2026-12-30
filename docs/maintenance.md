@@ -15,21 +15,28 @@ Use a dedicated Debian host with systemd, a local rootful Docker 28.x or 29.x se
 When migrating from a combined installation, [stop dispatch and drain active requests](#rollout-and-rollback) before updating the CLI. Older units follow the `current` link until the service job replaces them. Restore any previously active socket and timer after step 4.
 
 1. Install the [manual tools system-wide](../README.md#daily-docker-cleanup-on-debian) in a separate job. From a trusted checkout, use `sudo sh scripts/ci-utils/install.sh`. Verify `/usr/local/bin/ci-utils --version` and `/usr/local/bin/ci-ops cleanup install --help`. A per-user installation cannot supply the privileged worker.
-2. Confirm the [standard runner account](../scripts/docs/setup-runner-user.md) has its private group and the reviewed job group. Drain all daemon clients. Verify the [complete job lifecycle](#admit-a-complete-job-lifecycle) and the [rollout checks](#rollout-and-rollback) before enabling automation.
-3. Create the root-owned directories `/etc/ci-utils` and `/var/lib/ci-utils`. Copy the [host and policy examples](../scripts/ci-utils/examples/maintenance/) into `/etc/ci-utils`. Replace all placeholders. Set `pressure.reserve_bytes`, the actual storage paths and a complete participant list with a reference to the lifecycle evidence. Keep `gate_directory` at `/var/lib/ci-utils/gate`. Use minimum container and network ages of at least 24 hours.
-4. Run the service job as an administrator on the same host.
+2. Confirm the [standard runner account](../scripts/docs/setup-runner-user.md) has its private group and the reviewed job group. Drain all daemon clients. If the settings are already complete, the next command can enable the timer immediately. Verify the [complete job lifecycle](#admit-a-complete-job-lifecycle) and the [rollout checks](#rollout-and-rollback) before enabling automation.
+3. Run the service job as an administrator on the same host.
 
    ```bash
    sudo /usr/local/bin/ci-ops cleanup install
    ```
 
-   The command checks the installed worker under the service restrictions, creates a missing gate once and verifies runner access before enabling the timer. It preserves existing records. A failed setup rolls back unit changes and leaves the CLI installation in place. Resolve any missing prerequisites and retry the service job.
+   The command prepares `/etc/ci-utils` and `/var/lib/ci-utils` and creates missing default files from the installed Linux release. It preserves existing files, including incomplete settings. If `host.json` names a custom policy, supply that file yourself. Missing prerequisites or review items cause a nonzero exit before any unit changes.
+
+4. If the command reports missing prerequisites or settings, resolve them and rerun the same command. Keep the files root-owned, mode `0644` or stricter. Replace all remaining placeholders.
+
+   - In `/etc/ci-utils/host.json`, verify the Docker executable, the numeric `job_gid` and all [storage paths](#storage-and-pressure). The installer looks for Docker in `/usr/local/bin`, `/usr/bin` and `/bin`. It uses the `mfci` group when `ci-runner` belongs to it and reads the Docker data root from the daemon when available. Classic `overlay2` uses `null` for containerd. Verify the containerd backing directory separately for the containerd image store. Keep `gate_directory` at `/var/lib/ci-utils/gate`.
+   - List every daemon client in `participants`. Set `admission_evidence` to a reference to the reviewed lifecycle test. If any client can bypass coordination during a job or teardown, leave scheduling off.
+   - In `/etc/ci-utils/cleanup.json`, verify the detected `expected_daemon_id`. If Docker was unavailable, check it with `sudo docker --host unix:///var/run/docker.sock info --format '{{.ID}}'`. Set `pressure.reserve_bytes` to the peak space needed by concurrent jobs plus a margin. Review protected resources and keep container and network minimum ages at 24 hours or more.
+
+   The command checks the installed worker under the service restrictions, creates a missing gate once and verifies runner access before enabling the timer. It preserves existing records. A failed setup rolls back unit changes and leaves the CLI installation in place.
 
 5. As `ci-runner`, check `ci-ops cleanup schedule`, `ci-ops cleanup status` and `ci-ops cleanup plan`. Use [ci-ops](../scripts/ci-utils/docs/maintenance/ci-ops.md) for logs and immediate execution. No administrator prompt is needed.
 
 The packaged timer runs at 03:00 US Pacific time (`America/Los_Angeles`) with up to ten minutes of jitter. It follows daylight saving changes independently of the host timezone. A missed run can start when the timer next activates. Installation does not submit a cleanup. The timer leaves the weekly schedule alone.
 
-The service and socket worker use the release selected in step 4. Keep that release directory until both units use a replacement. To adopt a CLI upgrade or rollback, drain jobs and repeat steps 4 and 5. Repeat installation preserves the enabled and active states of the timer and socket. If both units exist and the socket is stopped, the installer checks the installed worker and skips live socket checks. After restarting the socket, repeat step 5.
+The service and socket worker use the release selected during service installation. Keep that release directory until both units use a replacement. To adopt a CLI upgrade or rollback, drain jobs and repeat steps 3 through 5. Repeat installation preserves the enabled and active states of the timer and socket. If both units exist and the socket is stopped, the installer checks the installed worker and skips live socket checks. After restarting the socket, repeat step 5.
 
 To cancel service activation, send SIGTERM, SIGHUP or SIGINT to the installer process. Allow the current command to finish or time out and wait for rollback to complete before retrying.
 
@@ -55,9 +62,9 @@ Use an isolated test daemon with the label `ci-utils-test=isolated-debian`, a pr
 
 Install the pinned release system-wide as a Linux administrator. The public command at `/usr/local/bin/ci-docker-maintenance` and the absolute path used by job hooks select the current CLI release. The packaged daily service uses its own selected release. The issuer checks its Linux peer PID and release identity. [Install or upgrade ci-utils](../scripts/ci-utils/docs/installation/install.md)
 
-Create `/etc/ci-utils` and `/var/lib/ci-utils` as root-owned directories. Install the reviewed `host.json` and `cleanup.json` into `/etc/ci-utils` as root-owned regular files, mode `0644` or stricter. The Docker CLI path must also be root-owned. The adapter rejects mutable configuration and symlinked trusted paths.
+For a manual installation without the Debian service, create `/etc/ci-utils` and `/var/lib/ci-utils` as root-owned directories. Install the reviewed `host.json` and `cleanup.json` into `/etc/ci-utils` as root-owned regular files, mode `0644` or stricter. The Docker CLI path must also be root-owned. The adapter rejects mutable configuration and symlinked trusted paths.
 
-For manual installation without the Debian service, provision the gate once and verify the installation with the public command.
+Provision the gate once and verify the manual installation with the public command.
 
 ```sh
 sudo ci-docker-maintenance init

@@ -131,13 +131,23 @@ def qualify(root, assets, version, upgrade):
     output = run("bash", "-O", "expand_aliases", "-ec",
                  f"{old_alias}\n{checks}\ncommand -v ci-upgrade-images", env=cli)
     assert output.splitlines()[-1] == str(prefix / "bin/ci-upgrade-images"), output
-    # The release never owns operator settings or persistent gate records.
+    # Only the separate administrator command prepares settings in this offline container.
+    host = Path("/etc/ci-utils/host.json")
     config = Path("/etc/ci-utils/cleanup.json")
     gate = Path("/var/lib/ci-utils/gate/maintenance.json")
-    for path in (config, gate):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("x") as out:
-            out.write("operator fixture\n")
+    run("/bin/sh", INSTALL, version, "--from-dir", assets)
+    assert not host.exists() and not config.exists()
+    run("/usr/local/bin/ci-ops", "cleanup", "install", status=1, contains="admission_evidence")
+    assert json.loads(host.read_text())["policy_path"] == str(config)
+    assert json.loads(config.read_text())["pressure"]["reserve_bytes"] is None
+    assert not gate.parent.exists()
+    assert not Path("/etc/systemd/system/ci-docker-maintenance-daily.timer").exists()
+    # Neither command replaces operator settings or persistent gate records.
+    config.write_text("operator fixture\n")
+    gate.parent.mkdir()
+    with gate.open("x") as out:
+        out.write("operator fixture\n")
+    run("/bin/sh", INSTALL, "--daily-cleanup", status=1, contains="JSON")
     install(version)
     assert active(version)["revision"] == before["revision"]
     previous = (private / "current").resolve()
