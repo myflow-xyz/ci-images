@@ -486,9 +486,12 @@ def image_decision(item, policy, now, referenced=(), protected=(), *, runner=Fal
             return Decision(False, "protected-runner-image")
         metadata = item.get("Metadata")
         if metadata is not None:
-            tagged_at = timestamp(metadata.get("LastTagTime")) if isinstance(metadata, dict) else None
-            if tagged_at is None or tagged_at >= now - dt.timedelta(hours=24):
-                return Decision(False, "recent-or-unknown-tag-time")
+            last_tag = metadata.get("LastTagTime") if isinstance(metadata, dict) else None
+            # The classic Docker store can report Go's zero time for a pulled image.
+            if last_tag != "0001-01-01T00:00:00Z":
+                tagged_at = timestamp(last_tag)
+                if tagged_at is None or tagged_at >= now - dt.timedelta(hours=24):
+                    return Decision(False, "recent-or-unknown-tag-time")
     if scope["mode"] == "runner" and not runner:
         return Decision(False, "outside-image-scope")
     if scope["mode"] == "allowlist" and item["Id"] not in scope["ids"]:

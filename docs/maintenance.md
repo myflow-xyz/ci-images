@@ -42,7 +42,7 @@ The timer, `ci-ops cleanup plan` and `ci-ops cleanup run` use the same `runner` 
 | Created or exited containers | Remove recognized disposable containers created over 24 hours ago. |
 | Running containers | Require both creation and latest start over 24 hours ago. Send SIGTERM, wait up to ten seconds, recheck the same run and send SIGKILL if it still qualifies. Confirm exit before removal. |
 | Networks | Remove owned local networks created over 24 hours ago only when they have no attachments or container references. |
-| Images | Remove unreferenced tagged and dangling images created over 24 hours ago. A reported recent tag time also prevents removal. Creation time can predate a local pull. |
+| Images | Remove unreferenced tagged and dangling images created over 24 hours ago. Docker's zero tag time means unset. A recent or malformed tag time prevents removal. Creation time can predate a local pull. |
 | Build cache | Prune only eligible unused records whose last use is known and older than 24 hours on the default builder. The service applies no space budget. Docker's own garbage collection runs independently. |
 | Volumes | Preserve all volumes. |
 

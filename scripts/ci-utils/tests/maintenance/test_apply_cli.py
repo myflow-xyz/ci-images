@@ -247,7 +247,8 @@ class ApplyCLITests(unittest.TestCase):
         objects["containers"][CID]["Config"]["Labels"] = {}
         images = objects["images"]
         ordinary = "sha256:" + "5" * 64
-        images[ordinary] = dict(image(), Id=ordinary)
+        unset = {"LastTagTime": "0001-01-01T00:00:00Z"}
+        images[ordinary] = dict(image(), Id=ordinary, Metadata=unset)
         recent = dt.datetime.now().astimezone().isoformat()
         for index, changes in enumerate([
             {"RepoTags": ["ci-local:dev"]},
@@ -257,9 +258,10 @@ class ApplyCLITests(unittest.TestCase):
             {"RepoTags": ["other:dev", "ghcr.io/myflow-xyz/ci-base:1"]},
             {"Config": {"Labels": {"xyz.myflow.cleanup.protect": "true"}}},
             {"Config": {"Labels": {"org.opencontainers.image.source": "https://github.com/myflow-xyz/ci-images"}}},
-            {"Created": recent},
+            {"Created": recent, "Metadata": unset},
             {"Metadata": {"LastTagTime": recent}},
-            {"Created": "0001-01-01T00:00:00Z"},
+            {"Metadata": {"LastTagTime": "unknown"}},
+            {"Created": "0001-01-01T00:00:00Z", "Metadata": unset},
             {"Created": "unknown"},
         ], 10):
             identifier = f"sha256:{index:064x}"
