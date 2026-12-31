@@ -1,5 +1,6 @@
 """Exercise activation failures against disposable paths, without systemd."""
 
+import configparser
 import json
 import os
 import platform
@@ -51,18 +52,20 @@ class ServiceSettingsTests(unittest.TestCase):
         self.run.return_value.returncode = 1
         self.enterContext(patch("builtins.print"))
 
-    def ready_host(self):
+    def ready_host(self, *, uid=1001, gid=1001):
         self.run.return_value.returncode = 0
         self.enterContext(patch.object(os, "access", return_value=True))
         self.binary = self.state.parent / "docker"
         self.binary.touch(mode=0o755)
         self.enterContext(patch.dict(service.ENV, PATH=str(self.binary.parent)))
-        account = SimpleNamespace(pw_uid=1001, pw_gid=1001)
+        account = SimpleNamespace(pw_uid=uid, pw_gid=gid)
         self.enterContext(patch.object(service.pwd, "getpwnam", return_value=account))
-        self.enterContext(patch.object(os, "getgrouplist", return_value=[1001, 2001]))
-        groups = {"ci-runner": 1001, "mfci": 2001}
+        self.enterContext(patch.object(os, "getgrouplist", return_value=[gid, 2001, 999]))
+        names = {2001: "mfci", 999: "docker"}
+        if gid == 1001:
+            names[gid] = "ci-runner"
         self.enterContext(patch.object(
-            service.grp, "getgrnam", side_effect=lambda name: SimpleNamespace(gr_gid=groups[name])
+            service.grp, "getgrgid", side_effect=lambda number: SimpleNamespace(gr_name=names[number])
         ))
         path = self.state.parent / "docker.sock"
         self.enterContext(socket.socket(socket.AF_UNIX)).bind(str(path))
@@ -112,6 +115,33 @@ class ServiceSettingsTests(unittest.TestCase):
         for path in (self.host, self.policy):
             self.assertNotIn("REPLACE_WITH", path.read_text())
 
+    def test_admin_installs_for_runner_with_shared_primary_group_and_no_private_group(self):
+        self.ready_host(gid=2001)
+        with (
+            patch.dict(os.environ, SUDO_USER="runner-host"),
+            patch.object(service, "render_units"),
+            patch.object(service, "check_worker"),
+        ):
+            service.install(None)
+            before = self.snapshot(self.host)
+            service.install(None)
+        self.assertEqual(before, self.snapshot(self.host))
+        self.assertEqual(json.loads(self.host.read_text())["job_gid"], 2001)
+        self.assertEqual((self.state / "gate").stat().st_mode & 0o777, 0o700)
+        probes = [c.args for c in self.run.call_args_list if c.args[0] == "/usr/sbin/runuser"]
+        self.assertEqual([p[-1] for p in probes], ["status", "schedule", "logs", "plan"] * 2)
+        self.assertTrue(all(p[1:4] == ("-u", "ci-runner", "--") for p in probes))
+
+    def test_invalid_runner_identity_is_rejected_before_publication(self):
+        self.ready_host(gid=2001)
+        for uid, gid in ((0, 2001), (1001, 0), (1001, 999), (1001, 2002)):
+            with self.subTest(uid=uid, gid=gid):
+                service.pwd.getpwnam.return_value = SimpleNamespace(pw_uid=uid, pw_gid=gid)
+                with self.assertRaisesRegex(SystemExit, "non-root ci-runner"):
+                    service.install(None)
+                self.install_units.assert_not_called()
+                self.assertFalse(self.host.exists())
+
     def test_retry_after_docker_start_never_requires_editing_drafts(self):
         self.ready_host()
         self.run.return_value.returncode = 1
@@ -150,6 +180,7 @@ class ServiceSettingsTests(unittest.TestCase):
             service.install(None)
         self.assertEqual(json.loads(self.host.read_text())["job_gid"], 2001)
         self.assertEqual(gate.directory.stat().st_gid, 2001)
+        self.assertEqual(gate.directory.stat().st_mode & 0o777, 0o700)
         self.assertEqual(self.snapshot(audit), before)
 
     def test_policy_repair_checks_the_retained_gate_before_publication(self):
@@ -202,6 +233,7 @@ class ServiceSettingsTests(unittest.TestCase):
         self.ready_host()
         with patch.object(service, "render_units"), patch.object(service, "check_worker"):
             service.install(None)
+            self.assertEqual((self.state / "gate").stat().st_mode & 0o777, 0o700)
             custom = self.host.parent / "custom.json"
             settings = json.loads(self.host.read_text())
             settings.update(policy_path=str(custom), participants=["slot1"],
@@ -210,6 +242,7 @@ class ServiceSettingsTests(unittest.TestCase):
             self.policy.rename(custom)
             before = [self.snapshot(path) for path in (self.host, custom)]
             service.install(None)
+            self.assertEqual((self.state / "gate").stat().st_mode & 0o777, 0o750)
         self.assertEqual(before, [self.snapshot(path) for path in (self.host, custom)])
         self.assertFalse(self.policy.exists())
         custom.unlink()
@@ -360,6 +393,26 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual((service.UNITS / service.TIMER).read_text(), "new unit")
         self.assertTrue((service.UNITS / service.SOCKET).exists())
 
+    def test_active_socket_and_gate_permissions_roll_back_when_upgrade_fails(self):
+        _, _, gate = self.stage_installation()
+        unit = service.UNITS / service.SOCKET
+        unit.write_text("old socket")
+        bound = []
+
+        def run(*args, check=True):
+            if args[:2] == ("systemctl", "show"):
+                return subprocess.CompletedProcess(args, 0, stdout="active\n")
+            if args == ("systemctl", "restart", service.SOCKET):
+                bound.append(unit.read_text())
+            if args[-1] == "plan":
+                self.assertEqual(gate.directory.stat().st_mode & 0o777, 0o700)
+                raise ValueError("plan failed")
+
+        with patch.object(service, "run", run), self.assertRaisesRegex(ValueError, "plan failed"):
+            service.configure()
+        self.assertEqual(bound, ["new unit", "old socket"])
+        self.assertEqual(gate.directory.stat().st_mode & 0o777, 0o750)
+
     def test_fresh_install_uses_trusted_settings_and_restores_umask_on_worker_failure(self):
         self.stage_installation(fresh=True)
 
@@ -403,6 +456,12 @@ class ServiceTests(unittest.TestCase):
             activate.activate(prefix, "1.0.0", arch, "b" * 64)
         upgraded = (prefix / "libexec/ci-utils/current").resolve()
         self.assertNotEqual(upgraded, self.release)
+        socket_unit = configparser.ConfigParser()
+        socket_unit.read(service.UNITS / service.SOCKET)
+        access = socket_unit["Socket"]
+        self.assertEqual(access["SocketUser"], "ci-runner")
+        self.assertEqual(int(access["SocketMode"], 8), 0o600)
+        self.assertNotEqual(access.get("SocketGroup"), "ci-runner")
         workers = ("ci-ops-cleanup@.service", "ci-docker-maintenance-daily.service")
         for name in workers:
             unit = (service.UNITS / name).read_text()

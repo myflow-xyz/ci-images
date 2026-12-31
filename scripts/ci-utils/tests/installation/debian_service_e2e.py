@@ -59,6 +59,8 @@ class DebianService(unittest.TestCase):
             raise RuntimeError("requires the packaged service")
 
     def test_access_preview_and_manual_run(self):
+        primary = command("id", "-gn", "ci-runner").strip()
+        command("runuser", "-u", "nobody", "-g", primary, "--", "ci-ops", "cleanup", "status", expected=1)
         command("runuser", "-u", "nobody", "--", "ci-ops", "cleanup", "run", expected=1)
         command(*RUNNER, "run", "--config", "/tmp/different", expected=2)
         before = inventory()
