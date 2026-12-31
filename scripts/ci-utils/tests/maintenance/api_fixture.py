@@ -92,6 +92,10 @@ class APIFixture:
         self.root.cleanup()
 
 
+def image_summary(item):
+    return {key: item[key] for key in ("Id", "RepoTags", "RepoDigests") if key in item}
+
+
 def daemon_routes():
     return {
         ("GET", "/version"): (

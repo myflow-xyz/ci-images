@@ -15,7 +15,7 @@ import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 
-from tests.maintenance.api_fixture import APIFixture, daemon_routes
+from tests.maintenance.api_fixture import APIFixture, daemon_routes, image_summary
 from tests.maintenance.cache_fixture import CacheTools
 from lib.maintenance.ci_docker_gate import Gate, LeaseServer
 from lib.maintenance.policy import configuration
@@ -51,7 +51,10 @@ class StatefulAPI(APIFixture):
         ):
             routes[("GET", "/v1.48" + listing)] = lambda kind=kind: (
                 200,
-                [{"Id": key} for key in self.objects[kind]],
+                [
+                    image_summary(item) if kind == "images" else {"Id": key}
+                    for key, item in self.objects[kind].items()
+                ],
             )
             for identifier in self.objects[kind]:
                 path = "/v1.48/" + kind + "/" + urllib.parse.quote(identifier, safe="")
@@ -202,6 +205,180 @@ class ApplyCLITests(unittest.TestCase):
             self.assertEqual(code, 0, stderr)
             self.assertIn(IID, api.objects["images"])
             self.assertNotIn(DANGLING, api.objects["images"])
+
+    def test_runner_never_prunes_recent_cache_to_reach_a_space_target(self):
+        with StatefulAPI() as api, CacheTools() as tools:
+            tools.state["capabilities"]["gc_space_filters"] = False
+            old = tools.state["records"][0]
+            recent = {**old, "ID": "recent", "LastUsedAt": dt.datetime.now().astimezone().isoformat()}
+            unknown = {**old, "ID": "unknown", "LastUsedAt": "0001-01-01T00:00:00Z"}
+            tools.state.update(records=[old, recent, unknown], after_age=[recent, unknown])
+            tools.save()
+            api.routes.update(tools.routes())
+            code, events, stderr = self.invoke(
+                api, {"cache": {"mode": "scheduled", "max_used_space": "1b"}},
+                profile="runner", environ={"PATH": str(tools.path)},
+            )
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(len(tools.prunes), 1)
+            filters = json.loads(tools.prunes[0]["filters"][0])
+            self.assertGreaterEqual(int(filters["until"][0].removesuffix("s")), 86400)
+            self.assertRegex("old", filters["id"][0])
+            self.assertNotRegex("recent", filters["id"][0])
+            self.assertNotRegex("unknown", filters["id"][0])
+            self.assertFalse(any(e["event"] == "cache_budget" for e in events))
+
+    def test_runner_rejects_shorter_ages_before_any_delete(self):
+        for field in ("container_min_age", "network_min_age", "tagged_image_min_age",
+                      "dangling_image_min_age", "cache"):
+            config = {field: {"max_unused_age": "23h"} if field == "cache" else "23h"}
+            with self.subTest(field=field), StatefulAPI() as api:
+                code, _, stderr = self.invoke(api, config, profile="runner")
+                self.assertEqual(code, 2, stderr)
+                self.assertIn("24h", stderr)
+                self.assertFalse(any(method != "GET" for method, _ in api.requests))
+
+    def test_runner_plan_and_apply_preserve_images_by_any_alias_or_reference(self):
+        from tests.maintenance.test_cleanup_cli import CleanupCLITests
+
+        objects = {
+            "containers": {CID: dict(container(), NetworkSettings={"Networks": {}})},
+            "networks": {},
+            "images": {IID: image(), DANGLING: dict(image(), Id=DANGLING, RepoTags=[])},
+        }
+        digest = "sha256:" + "b" * 64
+        objects["containers"][CID]["Config"]["Labels"] = {}
+        images = objects["images"]
+        ordinary = "sha256:" + "5" * 64
+        unset = {"LastTagTime": "0001-01-01T00:00:00Z"}
+        images[ordinary] = dict(image(), Id=ordinary, Metadata=unset)
+        recent = dt.datetime.now().astimezone().isoformat()
+        for index, changes in enumerate([
+            {"RepoTags": ["ci-local:dev"]},
+            {"RepoTags": ["ghcr.io/myflow-xyz/pki-e2e:stable"]},
+            {"RepoTags": ["mirror:5000/myflow-xyz/pki-ci-e2e:v1"]},
+            {"RepoDigests": ["mirror:5000/myflow-xyz/ci-go@" + digest]},
+            {"RepoDigests": [{}]},
+            {"RepoTags": ["other:dev", "ghcr.io/myflow-xyz/ci-base:1"]},
+            {"Config": {"Labels": {"xyz.myflow.cleanup.protect": "true"}}},
+            {"Config": {"Labels": {"org.opencontainers.image.source": "https://github.com/myflow-xyz/ci-images"}}},
+            {"Created": recent, "Metadata": unset},
+            {"Metadata": {"LastTagTime": recent}},
+            {"Metadata": {"LastTagTime": "unknown"}},
+            {"Created": "0001-01-01T00:00:00Z", "Metadata": unset},
+            {"Created": "unknown"},
+        ], 10):
+            identifier = f"sha256:{index:064x}"
+            images[identifier] = {**image(), "Id": identifier, **changes}
+        before = set(images)
+        with StatefulAPI(objects) as api:
+            preview, events = CleanupCLITests().invoke(api, "plan", "--profile", "runner")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            candidates = {e["id"] for e in events if e.get("kind") == "images" and e.get("outcome") == "candidate"}
+            self.assertEqual(candidates, {DANGLING, ordinary})
+            self.assertFalse(any(method != "GET" for method, _ in api.requests))
+            code, _, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(set(images), before - candidates)
+            self.assertIn(IID, images)
+
+    def test_runner_rechecks_image_mounts_before_each_removal(self):
+        with StatefulAPI() as api:
+            holder = api.objects["containers"][CID]
+            holder["Config"]["Labels"] = {}
+            holder["Image"] = "sha256:" + "9" * 64
+            api.objects["images"][IID]["RepoTags"] = []
+
+            def attach(kind, identifier):
+                if kind == "images" and identifier == IID:
+                    holder["Mounts"] = [{"Type": "image", "Name": DANGLING, "Source": "/merged"}]
+
+            api.after_remove = attach
+            code, events, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(set(api.objects["images"]), {DANGLING})
+            self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "referenced" for e in events))
+
+    def test_digest_mount_protects_only_its_resolved_image(self):
+        with StatefulAPI() as api:
+            holder = api.objects["containers"][CID]
+            holder["Config"]["Labels"] = {}
+            holder["Image"] = "sha256:" + "9" * 64
+            source = "fixtures/data@sha256:" + "a" * 64
+            holder["HostConfig"]["Mounts"] = [{"Type": "image", "Source": source}]
+            image = api.objects["images"][DANGLING]
+            image["RepoDigests"] = [source]
+            path = "/v1.48/images/" + urllib.parse.quote(source, safe="") + "/json"
+            api.routes[("GET", path)] = (200, image)
+            code, events, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(set(api.objects["images"]), {DANGLING})
+            self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "referenced" for e in events))
+
+    def test_unresolved_image_mount_defers_image_removal(self):
+        for mount in (
+            {"Type": "image"},
+            {"Type": "image", "Source": "missing:tag"},
+            {"Type": "image", "Source": "missing@sha256:" + "a" * 64},
+        ):
+            with self.subTest(mount=mount), StatefulAPI() as api:
+                holder = api.objects["containers"][CID]
+                holder["Config"]["Labels"] = {}
+                holder["NetworkSettings"]["Networks"] = {}
+                holder["HostConfig"]["Mounts"] = [mount]
+                code, events, stderr = self.invoke(api, profile="runner")
+                self.assertEqual(code, 0, stderr)
+                self.assertTrue(any(e.get("reason") == "indeterminate-image-mount" for e in events))
+                self.assertIn(DANGLING, api.objects["images"])
+                self.assertNotIn(NID, api.objects["networks"])
+
+    def test_runner_defers_new_images_and_changed_digests_until_next_apply(self):
+        added = "sha256:" + "5" * 64
+        digests = ["mirror/fixture@sha256:" + digit * 64 for digit in "ab"]
+        images = {
+            IID: dict(image(), RepoDigests=digests.copy()),
+            DANGLING: dict(image(), Id=DANGLING, RepoTags=[]),
+            added: dict(image(), Id=added, RepoTags=["postgres:17"]),
+        }
+        with StatefulAPI({"containers": {}, "networks": {NID: network()}, "images": images}) as api:
+            pulled = images.pop(added)
+
+            def change_images(kind, identifier):
+                if kind == "networks":
+                    images[added] = pulled
+                    images[DANGLING]["RepoDigests"] = ["mirror/other@sha256:" + "c" * 64]
+                    images[IID]["RepoDigests"].reverse()
+
+            api.after_remove = change_images
+            code, _, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(set(images), {added, DANGLING})
+            code, _, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertFalse(images)
+
+    def test_runner_defers_a_digest_change_seen_only_in_a_later_listing(self):
+        with StatefulAPI() as api:
+            api.objects["containers"].clear()
+            images = api.objects["images"]
+            images[DANGLING]["RepoDigests"] = ["mirror/fixture@sha256:" + c * 64 for c in "ab"]
+
+            def add_digest(kind, identifier):
+                if kind == "networks":
+                    images[IID]["RepoDigests"] = ["mirror/other@sha256:" + "c" * 64]
+
+            def inspect(kind, identifier):
+                if kind == "images" and identifier == IID:
+                    images[IID]["RepoDigests"] = []
+                if kind == "images" and identifier == DANGLING:
+                    images[DANGLING]["RepoDigests"].reverse()
+
+            api.after_remove = add_digest
+            api.before_inspect = inspect
+            code, _, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertNotIn(NID, api.objects["networks"])
+            self.assertEqual(set(images), {IID})
 
     def test_multitag_plan_apply_parity_without_reference_refresh(self):
         from tests.maintenance.test_cleanup_cli import CleanupCLITests

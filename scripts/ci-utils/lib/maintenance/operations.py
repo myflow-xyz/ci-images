@@ -137,6 +137,7 @@ def maintenance(action):
                 "id",
                 "outcome",
                 "reason",
+                "signal",
                 "overdue",
                 "builder",
                 "mode",

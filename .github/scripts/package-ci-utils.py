@@ -41,6 +41,8 @@ def package(version, revision, probes, output, platforms=PLATFORMS):
         }
         files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
         if system == "linux":
+            for name in ("examples/maintenance/host.json", "examples/maintenance/cleanup.json"):
+                files[name] = (SUITE / name).read_bytes()
             probe = probes / f"probe-{arch}"
             verify_probe(probe, arch)
             for unit in (SUITE / "systemd").iterdir():

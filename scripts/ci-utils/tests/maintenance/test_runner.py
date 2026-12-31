@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from lib.maintenance import cleanup
 from lib.maintenance.engine import Engine, Failure
-from lib.maintenance.policy import container_decision
+from lib.maintenance.policy import container_decision, image_decision
 
 from tests.maintenance.test_policy import CID, NOW, OLD, configured, container, image
 
@@ -42,7 +42,7 @@ class RunnerTests(unittest.TestCase):
             {"State": {"StartedAt": "unknown"}},
             {"State": {"Restarting": True}},
             {"Config": {"Labels": {}}},
-            {"Config": {"Labels": {"xyz.myflow.ci.ephemeral": "true"}}},
+            {"Config": {"Labels": {"xyz.myflow.ci.ephemeral": "true", "xyz.myflow.ci.job": "bad"}}},
             {"HostConfig": {"RestartPolicy": {"Name": "always"}}},
             {
                 "Config": {
@@ -103,11 +103,30 @@ class RunnerTests(unittest.TestCase):
         mfnet["org.myflow.mfnet.ci.owner"] = "unknown"
         self.assertFalse(self.eligible(obj))
 
-    def test_no_image_changes_even_with_otherwise_permissive_scope(self):
-        for tags in ([], ["ghcr.io/myflow-xyz/ci-go:1"], ["ghcr.io/myflow-xyz/pki-ci-e2e:2026q4"]):
-            obj = dict(image(), RepoTags=tags, RepoDigests=["mirror/other@sha256:" + "a" * 64])
-            choice = cleanup.image_profile(obj, configured(), "runner", {"pressured": True})
-            self.assertFalse(choice.eligible)
+    def test_runner_image_scope_and_strict_age_do_not_expand_other_profiles(self):
+        policy = configured(image_scope={"mode": "runner"}, tagged_image_min_age="24h",
+                            dangling_image_min_age="24h")
+        for tags in ([], ["example.com/other:1"]):
+            for seconds in (86399, 86400, 86401):
+                created = (NOW - dt.timedelta(seconds=seconds)).isoformat()
+                obj = dict(image(), Created=created, RepoTags=tags)
+                self.assertFalse(image_decision(obj, policy, NOW).eligible)
+                self.assertEqual(image_decision(obj, policy, NOW, runner=True).eligible, seconds > 86400)
+
+    def test_any_retag_or_new_reference_before_image_removal_defers_cleanup(self):
+        policy = configured(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        current = image()
+        for tag, refs in (("mirror/ci-go:protected", set()), ("other:updated", set()),
+                          (current["RepoTags"][0], {current["Id"]})):
+            inv = Mock(engine=self.engine, policy=policy, protected_images=set())
+            inv.objects = {"containers": [], "networks": [], "images": [current]}
+            inv.inspect.return_value = dict(current, RepoTags=[tag])
+            inv.references.return_value = (refs, set())
+            self.engine._request.return_value = [{"Deleted": current["Id"]}]
+            report = cleanup.Report()
+            report.emit = Mock()
+            cleanup.apply(inv, Mock(), Mock(), NOW, "runner", report)
+            self.engine._request.assert_not_called()
 
     def execute(self, items, guard=None, *, initial=None, **policy):
         inv = Mock()
@@ -220,7 +239,37 @@ class RunnerTests(unittest.TestCase):
         self.engine._request.assert_called_once()
         self.assertIn("signal=SIGTERM", self.engine._request.call_args.args[1])
 
-    def test_survivor_is_reported_without_force_when_mounts_reorder(self):
+    def test_overdue_ephemeral_container_needs_no_job_id_and_can_be_force_stopped(self):
+        item = running()
+        del item["Config"]["Labels"]["xyz.myflow.ci.job"]
+        stopped = copy.deepcopy(item)
+        stopped["State"].update(Status="exited", Running=False)
+        with patch.object(cleanup, "GRACE_SECONDS", 0):
+            self.execute([item, item, stopped], initial=item)
+        self.assertEqual(
+            [call.args[:2] for call in self.engine._request.call_args_list],
+            [
+                ("POST", f"/v1.48/containers/{CID}/kill?signal=SIGTERM"),
+                ("POST", f"/v1.48/containers/{CID}/kill?signal=SIGKILL"),
+                ("DELETE", f"/v1.48/containers/{CID}?force=false&v=false"),
+            ],
+        )
+
+    def test_restart_or_revoked_lease_during_grace_prevents_force_stop(self):
+        item = running()
+        restarted = copy.deepcopy(item)
+        restarted["State"]["StartedAt"] = NOW.isoformat()
+        with patch.object(cleanup, "GRACE_SECONDS", 0):
+            self.execute([item, restarted], initial=item)
+            self.engine._request.assert_called_once()
+            self.engine._request.reset_mock()
+            guard = Mock()
+            guard.check.side_effect = [None, None, None, Failure(4, "job present")]
+            with self.assertRaisesRegex(Failure, "job present"):
+                self.execute([item, item], guard, initial=item)
+            self.engine._request.assert_called_once()
+
+    def test_survivor_is_reported_after_force_when_mounts_reorder(self):
         item = running()
         item["Mounts"] = [
             {"Type": "bind", "Source": "/job", "Destination": "/work"},
@@ -229,7 +278,7 @@ class RunnerTests(unittest.TestCase):
         reordered = dict(item, Mounts=item["Mounts"][::-1])
         with patch("lib.maintenance.cleanup.GRACE_SECONDS", 0, create=True):
             with self.assertRaisesRegex(Failure, "still running") as failed:
-                self.execute([item, reordered], initial=item)
+                self.execute([item, reordered, reordered], initial=item)
             self.assertEqual(failed.exception.code, 5)
-        self.assertEqual(self.engine._request.call_count, 1)
-        self.assertIn("signal=SIGTERM", self.engine._request.call_args.args[1])
+        self.assertEqual(self.engine._request.call_count, 2)
+        self.assertIn("signal=SIGKILL", self.engine._request.call_args.args[1])

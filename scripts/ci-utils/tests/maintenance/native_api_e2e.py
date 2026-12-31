@@ -97,13 +97,34 @@ class NativeAdmission(unittest.TestCase):
         self.assertTrue(events[-1]["completion_known"])
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
 
+    def test_runner_cannot_apply_a_policy_rolled_back_before_the_lease(self):
+        route = ("GET", "/v1.48/info")
+        info = self.api.routes[route]
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+
+        def rollback():
+            self.api.routes[route] = info
+            self.policy.unlink()
+            return info
+
+        self.api.routes[route] = rollback
+        self.invoke("apply", "--profile", "runner", status=2)
+        self.assertFalse(self.policy.exists())
+        self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
+        self.policy.write_text(json.dumps(policy))
+        self.assertIsNone(self.invoke("status")[0]["maintenance"])
+
     def test_runner_rechecks_admission_and_confirms_exit_before_removing(self):
         from tests.maintenance.test_runner import running
 
         policy = json.loads(self.policy.read_text())
         policy["pressure"] = {"reserve_bytes": 1}
         policy["image_scope"] = {"mode": "daemon-wide", "daemon_wide_approved": True}
+        policy["tagged_image_trigger"] = "scheduled"
         self.policy.write_text(json.dumps(policy))
+        self.api.objects["images"][DANGLING]["RepoTags"] = ["ghcr.io/myflow-xyz/ci-go:latest"]
         obj = self.api.objects["containers"][CID]
         obj.update(running())
         obj["Mounts"] = [
@@ -125,15 +146,87 @@ class NativeAdmission(unittest.TestCase):
 
         self.api.routes[terminate] = exit_container
         preview = self.invoke("plan", "--profile", "runner")
-        self.assertTrue(any(e.get("reason") == "graceful-stop" for e in preview))
+        self.assertTrue(any(e.get("reason") == "stop-overdue" for e in preview))
         self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
-        images = set(self.api.objects["images"])
         self.invoke("apply", "--profile", "runner")
         mutations = [r for r in self.api.requests if r[0] != "GET"]
         self.assertEqual(mutations[:2], [terminate, ("DELETE", base + "?force=false&v=false")])
         self.assertNotIn(CID, self.api.objects["containers"])
-        self.assertEqual(images, set(self.api.objects["images"]))
+        self.assertEqual(set(self.api.objects["images"]), {DANGLING})
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
+
+    def test_runner_defers_removal_when_the_mount_tag_already_moved(self):
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+        holder = self.api.objects["containers"][CID]
+        holder["Config"]["Labels"] = {}
+        holder["State"] = {"Status": "running", "Running": True}
+        source = "fixtures/data:stable"
+        image = self.api.objects["images"][DANGLING]
+        image["RepoTags"] = ["fixtures/data:v1"]
+        replacement = self.api.objects["images"][holder["Image"]]
+        replacement["RepoTags"] = [source]
+        self.api.routes[("GET", "/v1.48/images/fixtures%2Fdata%3Astable/json")] = (200, replacement)
+        holder["HostConfig"]["Mounts"] = [{"Type": "image", "Source": source, "Target": "/data"}]
+        holder["Mounts"] = [{"Type": "image", "Name": source, "Source": "/merged"}]
+        plan = self.invoke("plan", "--profile", "runner")
+        applied = self.invoke("apply", "--profile", "runner")
+        self.assertIn(DANGLING, self.api.objects["images"])
+        for events in (plan, applied):
+            self.assertTrue(any(
+                e.get("id") == DANGLING and e.get("reason") == "indeterminate-image-mount"
+                for e in events
+            ))
+        self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
+        del holder["HostConfig"]["Mounts"]
+        del holder["Mounts"]
+        self.invoke("apply", "--profile", "runner")
+        self.assertNotIn(DANGLING, self.api.objects["images"])
+        self.assertIn(CID, self.api.objects["containers"])
+
+    def test_runner_defers_a_pull_between_first_image_list_and_inspect(self):
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+        image = self.api.objects["images"][DANGLING]
+        image["Metadata"] = {"LastTagTime": "0001-01-01T00:00:00Z"}
+
+        def pull(kind, identifier):
+            if kind == "images" and identifier == DANGLING and not image["RepoTags"]:
+                image["RepoTags"] = ["postgres:17"]
+
+        self.api.before_inspect = pull
+        self.invoke("apply", "--profile", "runner")
+        self.assertIn(DANGLING, self.api.objects["images"])
+        self.assertEqual(image["RepoTags"], ["postgres:17"])
+        self.assertFalse(any(method == "DELETE" and "/images/" in path for method, path in self.api.requests))
+        self.invoke("apply", "--profile", "runner")
+        self.assertNotIn(DANGLING, self.api.objects["images"])
+
+    def test_runner_keeps_an_image_tagged_during_container_removal(self):
+        from tests.maintenance.test_runner import running
+
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+        obj = self.api.objects["containers"][CID]
+        obj.update(running())
+        obj["State"].update(Status="exited", Running=False)
+        del obj["Config"]["Labels"]["xyz.myflow.ci.job"]
+        image = self.api.objects["images"][DANGLING]
+        image["Metadata"] = {"LastTagTime": "0001-01-01T00:00:00Z"}
+
+        def pull(kind, identifier):
+            if kind == "containers":
+                image["RepoTags"] = ["postgres:17"]
+
+        self.api.after_remove = pull
+        events = self.invoke("apply", "--profile", "runner")
+        self.assertNotIn(CID, self.api.objects["containers"])
+        self.assertEqual(set(self.api.objects["images"]), {DANGLING})
+        self.assertEqual(image["RepoTags"], ["postgres:17"])
+        self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "image-changed" for e in events))
 
     def test_setup_refusal_releases_admission_without_worker_requests(self):
         interpreter = self.root / "python3"
@@ -147,6 +240,34 @@ class NativeAdmission(unittest.TestCase):
 
         interpreter.chmod(0o755)
         self.assert_admits_job_and_apply(env)
+
+    def test_unwrapped_runner_escalates_only_after_grace_and_preserves_its_ci_image(self):
+        from tests.maintenance.test_runner import running
+
+        host = self.root / "host.json"
+        settings = json.loads(host.read_text())
+        del settings["participants"], settings["admission_evidence"]
+        host.write_text(json.dumps(settings))
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+        item = self.api.objects["containers"][CID]
+        item.update(running())
+        del item["Config"]["Labels"]["xyz.myflow.ci.job"]
+        self.api.objects["images"][item["Image"]]["RepoTags"] = ["mirror/ci-base:stable"]
+        base = f"/v1.48/containers/{CID}"
+
+        def finish(_):
+            item["State"].update(Status="exited", Running=False)
+            return 204, b""
+
+        self.api.routes[("POST", base + "/kill?signal=SIGTERM")] = (204, b"")
+        self.api.routes[("POST", base + "/kill?signal=SIGKILL")] = finish
+        events = self.invoke("apply", "--profile", "runner")
+        signals = [event for event in events if event["event"] == "signaled"]
+        self.assertEqual([event["signal"] for event in signals], ["SIGTERM", "SIGKILL"])
+        self.assertNotIn(CID, self.api.objects["containers"])
+        self.assertEqual(set(self.api.objects["images"]), {item["Image"]})
 
     def test_worker_launch_refusal_releases_admission(self):
         dispatch = Path(shutil.which("ci-docker-maintenance")).resolve().parents[1] / "lib/installation/run.py"

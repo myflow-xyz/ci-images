@@ -83,6 +83,15 @@ class BundleTests(unittest.TestCase):
         for archive in dest.glob("*.tar.gz"):
             with tarfile.open(archive) as tar:
                 names = {name.split("/", 1)[1] for name in tar.getnames()}
+                for config in ("host.json", "cleanup.json"):
+                    path = f"examples/maintenance/{config}"
+                    self.assertEqual(path in names, "_linux_" in archive.name, path)
+                    if path in names:
+                        base = archive.name.removesuffix(".tar.gz")
+                        self.assertEqual(
+                            tar.extractfile(f"{base}/{path}").read(),
+                            (ROOT / "scripts/ci-utils" / path).read_bytes(),
+                        )
                 for name in ("lib/installation/service.py", "bin/ci-ops",
                              "systemd/ci-ops-cleanup.socket", "systemd/ci-ops-cleanup@.service",
                              "systemd/ci-docker-maintenance-daily.timer",

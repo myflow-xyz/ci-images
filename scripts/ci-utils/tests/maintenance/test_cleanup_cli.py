@@ -8,10 +8,10 @@ import sys
 import tempfile
 import unittest
 
-from tests.maintenance.api_fixture import APIFixture, daemon_routes
+from tests.maintenance.api_fixture import APIFixture, daemon_routes, image_summary
 from tests.maintenance.cache_fixture import CacheTools
 from tests.maintenance.host_fixture import stage_release
-from tests.maintenance.test_policy import CID, IID, NID, container, image, network
+from tests.maintenance.test_policy import CID, NID, container, image, network
 
 
 
@@ -25,7 +25,7 @@ def routes():
         ("GET", "/v1.48/containers/" + CID + "/json"): (200, obj),
         ("GET", "/v1.48/networks"): (200, [{"Id": NID}]),
         ("GET", "/v1.48/networks/" + NID): (200, net),
-        ("GET", "/v1.48/images/json?all=true"): (200, [{"Id": IID}]),
+        ("GET", "/v1.48/images/json?all=true"): (200, [image_summary(image())]),
         ("GET", "/v1.48/images/sha256%3A" + "3" * 64 + "/json"): (200, image()),
         ("GET", "/v1.48/system/df"): (200, {"LayersSize": 123, "Volumes": []}),
     }

@@ -5,16 +5,287 @@ import os
 import platform
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from lib.installation import activate, service
+from lib.maintenance.engine import Engine, Failure
 
 from tests.maintenance.host_fixture import stage_release
+
+
+class ServiceSettingsTests(unittest.TestCase):
+    def setUp(self):
+        if sys.platform != "linux" or os.geteuid() != 0:
+            self.skipTest("requires Linux root")
+        root = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
+        self.host = root / "etc/ci-utils/host.json"
+        self.policy = self.host.with_name("cleanup.json")
+        self.state = root / "state"
+        self.host.parent.parent.mkdir()
+        self.os_release = root / "etc/os-release"
+        self.os_release.write_text("ID=debian\n")
+        bundle = root / "libexec/ci-utils/releases/current"
+        examples = bundle / "examples/maintenance"
+        shutil.copytree(Path(__file__).resolve().parents[2] / "examples/maintenance", examples)
+        template = examples / "host.json"
+        settings = json.loads(template.read_text())
+        settings.update(policy_path=str(self.policy), gate_directory=str(self.state / "gate"))
+        template.write_text(json.dumps(settings))
+        self.enterContext(
+            patch.multiple(
+                service, PREFIX=root, UNITS=root, SETTINGS=str(self.host),
+                STATE=self.state, OS_RELEASE=self.os_release,
+            )
+        )
+        release = (bundle, "1.0.0", "arm64", "a" * 64)
+        self.enterContext(patch.object(service, "installed_release", return_value=release))
+        self.install_units = self.enterContext(patch.object(service, "install_units", wraps=service.install_units))
+        self.run = self.enterContext(patch.object(service, "run"))
+        self.run.return_value.returncode = 1
+        self.enterContext(patch("builtins.print"))
+
+    def ready_host(self):
+        self.run.return_value.returncode = 0
+        self.enterContext(patch.object(os, "access", return_value=True))
+        self.binary = self.state.parent / "docker"
+        self.binary.touch(mode=0o755)
+        self.enterContext(patch.dict(service.ENV, PATH=str(self.binary.parent)))
+        account = SimpleNamespace(pw_uid=1001, pw_gid=1001)
+        self.enterContext(patch.object(service.pwd, "getpwnam", return_value=account))
+        self.enterContext(patch.object(os, "getgrouplist", return_value=[1001, 2001]))
+        groups = {"ci-runner": 1001, "mfci": 2001}
+        self.enterContext(patch.object(
+            service.grp, "getgrnam", side_effect=lambda name: SimpleNamespace(gr_gid=groups[name])
+        ))
+        path = self.state.parent / "docker.sock"
+        self.enterContext(socket.socket(socket.AF_UNIX)).bind(str(path))
+        self.enterContext(patch.object(service, "DOCKER_SOCKET", path))
+        info = {
+            "ID": "fixture-id",
+            "DockerRootDir": str(self.state),
+            "Driver": "overlay2",
+            "DriverStatus": [],
+        }
+        return self.enterContext(patch.object(Engine, "preflight", return_value=info))
+
+    def test_unsupported_host_is_rejected_before_writing(self):
+        self.os_release.write_text("ID=other\nID_LIKE=debian\n")
+        with self.assertRaisesRegex(SystemExit, "requires Debian"):
+            service.install(None)
+        self.assertFalse(self.host.parent.exists())
+        self.assertFalse(self.state.exists())
+        self.run.assert_not_called()
+
+    def snapshot(self, path):
+        metadata = path.stat()
+        return metadata.st_ino, metadata.st_mode, metadata.st_mtime_ns, path.read_bytes()
+
+    def test_first_install_needs_no_wrapper_configuration_and_is_repeatable(self):
+        self.ready_host()
+        with patch.object(service, "render_units"), patch.object(service, "check_worker") as worker:
+            service.install(None)
+            worker.assert_called_once()
+            self.install_units.assert_called_once()
+            before = [self.snapshot(path) for path in (self.host, self.policy)]
+            service.install(None)
+        self.assertEqual(before, [self.snapshot(path) for path in (self.host, self.policy)])
+        settings, policy = service.load_settings(self.host)
+        self.assertNotIn("participants", settings)
+        self.assertNotIn("admission_evidence", settings)
+        self.assertEqual(settings["job_gid"], 1001)
+        self.assertEqual(settings["docker_cli"], str(self.binary))
+        self.assertEqual(settings["storage"]["docker"], str(self.state))
+        self.assertIsNone(settings["storage"]["containerd"])
+        self.assertIsNone(policy["pressure"]["reserve_bytes"])
+        self.assertEqual(policy["expected_daemon_id"], "fixture-id")
+        self.assertEqual(policy["image_scope"]["mode"], "runner")
+        self.assertEqual(policy["tagged_image_trigger"], "scheduled")
+        self.assertEqual(policy["tagged_image_min_age"], "24h")
+        self.assertEqual(policy["dangling_image_min_age"], "24h")
+        for path in (self.host, self.policy):
+            self.assertNotIn("REPLACE_WITH", path.read_text())
+
+    def test_retry_after_docker_start_never_requires_editing_drafts(self):
+        self.ready_host()
+        self.run.return_value.returncode = 1
+        with self.assertRaisesRegex(SystemExit, "Docker"):
+            service.install(None)
+        self.assertFalse(self.policy.exists())
+        self.assertFalse((self.state / "gate").exists())
+        self.install_units.assert_not_called()
+        self.run.return_value.returncode = 0
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+        self.install_units.assert_called_once()
+
+    def test_each_missing_file_is_created_without_touching_its_peer(self):
+        self.ready_host()
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+            for missing, existing in ((self.policy, self.host), (self.host, self.policy)):
+                existing.chmod(0o600)
+                before = self.snapshot(existing)
+                missing.unlink()
+                service.install(None)
+                self.assertTrue(missing.is_file())
+                self.assertEqual(self.snapshot(existing), before)
+
+    def test_missing_host_reuses_the_retained_gate_group(self):
+        self.ready_host()
+        self.state.mkdir()
+        gate = service.Gate(self.state / "gate")
+        gate.initialize(2001)
+        audit = gate.directory / "reconciliations" / "previous.json"
+        audit.write_text("{}\n")
+        before = self.snapshot(audit)
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+            service.install(None)
+        self.assertEqual(json.loads(self.host.read_text())["job_gid"], 2001)
+        self.assertEqual(gate.directory.stat().st_gid, 2001)
+        self.assertEqual(self.snapshot(audit), before)
+
+    def test_policy_repair_checks_the_retained_gate_before_publication(self):
+        self.ready_host()
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+        self.policy.unlink()
+        settings = json.loads(self.host.read_text())
+        self.host.write_text(json.dumps(dict(settings, job_gid=2001)))
+        before = self.snapshot(self.host)
+        with self.assertRaisesRegex(SystemExit, "gate group"):
+            service.install(None)
+        self.assertFalse(self.policy.exists())
+        self.assertEqual(self.snapshot(self.host), before)
+
+    def test_failed_activation_rolls_back_generated_settings(self):
+        self.ready_host()
+        gate = service.Gate(self.state / "gate")
+
+        def fail_plan(*args, **kwargs):
+            if args[-1] == "plan":
+                self.assertIsNotNone(gate.status()["maintenance"])
+                service.load_settings(self.host)
+                raise ValueError("plan failed")
+            return subprocess.CompletedProcess(args, 0)
+
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            self.run.side_effect = fail_plan
+            with self.assertRaisesRegex(SystemExit, "plan failed"):
+                service.install(None)
+            self.assertFalse(self.host.exists())
+            self.assertFalse(self.policy.exists())
+            self.run.side_effect = None
+            service.install(None)
+        service.load_settings(self.host)
+
+    def test_incompatible_gate_group_blocks_both_defaults_before_publication(self):
+        self.ready_host()
+        self.state.mkdir()
+        gate = service.Gate(self.state / "gate")
+        gate.initialize(2002)
+        with self.assertRaisesRegex(SystemExit, "job_gid"):
+            service.install(None)
+        self.assertFalse(self.host.exists())
+        self.assertFalse(self.policy.exists())
+        self.assertEqual(gate.directory.stat().st_gid, 2002)
+        self.install_units.assert_not_called()
+
+    def test_preserves_a_custom_policy_path_and_never_creates_it(self):
+        self.ready_host()
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+            custom = self.host.parent / "custom.json"
+            settings = json.loads(self.host.read_text())
+            settings.update(policy_path=str(custom), participants=["slot1"],
+                            admission_evidence="reviewed complete job and teardown")
+            self.host.write_text(json.dumps(settings))
+            self.policy.rename(custom)
+            before = [self.snapshot(path) for path in (self.host, custom)]
+            service.install(None)
+        self.assertEqual(before, [self.snapshot(path) for path in (self.host, custom)])
+        self.assertFalse(self.policy.exists())
+        custom.unlink()
+        with self.assertRaisesRegex(SystemExit, "custom.json"):
+            service.install(None)
+        self.assertFalse(custom.exists())
+
+    def test_untrusted_or_broken_settings_cannot_be_replaced(self):
+        self.ready_host()
+        self.host.parent.mkdir()
+        target = self.host.parent / "missing"
+        self.host.symlink_to(target)
+        with self.assertRaisesRegex(SystemExit, "symlinks"):
+            service.install(None)
+        self.assertFalse(target.exists())
+        self.assertTrue(self.host.is_symlink())
+        self.host.unlink()
+        self.host.write_text("{")
+        with self.assertRaisesRegex(SystemExit, "JSON"):
+            service.install(None)
+        self.assertEqual(self.host.read_text(), "{")
+        self.host.unlink()
+        self.host.parent.chmod(0o777)
+        with self.assertRaisesRegex(SystemExit, "writable"):
+            service.install(None)
+        self.assertFalse(self.host.exists())
+        self.install_units.assert_not_called()
+
+    def test_unqualified_docker_keeps_daemon_identity_unset(self):
+        self.ready_host().side_effect = Failure(2, "unsupported Docker API")
+        with self.assertRaisesRegex(SystemExit, "unsupported Docker API"):
+            service.install(None)
+        self.assertFalse(self.policy.exists())
+        self.install_units.assert_not_called()
+
+    def test_containerd_is_detected_and_changed_daemon_cannot_rebind_policy(self):
+        info = self.ready_host().return_value
+        info.update(Driver="overlayfs", DriverStatus=[["driver-type", "io.containerd.snapshotter.v1"]])
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+        self.assertEqual(json.loads(self.host.read_text())["storage"]["containerd"], "/var/lib/containerd")
+        self.install_units.reset_mock()
+        info["ID"] = "other-daemon"
+        with self.assertRaisesRegex(SystemExit, "expected_daemon_id"):
+            service.install(None)
+        self.assertEqual(json.loads(self.policy.read_text())["expected_daemon_id"], "fixture-id")
+        self.install_units.assert_not_called()
+
+    def test_reports_missing_runner_tools_and_docker_cli_on_retry(self):
+        with (
+            patch.object(service.pwd, "getpwnam", side_effect=KeyError),
+            patch.object(os, "access", return_value=False),
+            patch.dict(service.ENV, PATH=str(self.state)),
+        ):
+            for _ in range(2):
+                with self.assertRaises(SystemExit) as failed:
+                    service.install(None)
+                for item in ("ci-runner", "/usr/bin/systemctl", "Docker CLI"):
+                    self.assertIn(item, str(failed.exception))
+        self.run.assert_not_called()
+        self.install_units.assert_not_called()
+
+    def test_invalid_settings_cannot_enable_the_timer(self):
+        self.ready_host()
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+        self.install_units.reset_mock()
+        self.host.unlink()
+        policy = json.loads(self.policy.read_text())
+        for changes, error in (({"pressure": {"reserve_bytes": -1}}, "reserve"),
+                               ({"cache": {"max_unused_age": "1h"}}, "24h")):
+            self.policy.write_text(json.dumps({**policy, **changes}))
+            with self.assertRaisesRegex(SystemExit, error):
+                service.install(None)
+            self.assertFalse(self.host.exists())
+        self.install_units.assert_not_called()
 
 
 class ServiceTests(unittest.TestCase):
@@ -42,7 +313,7 @@ class ServiceTests(unittest.TestCase):
         )
         self.enterContext(patch.object(activate, "__file__", str(entry)))
         self.enterContext(patch.multiple(service, PREFIX=prefix, UNITS=units))
-        self.enterContext(patch.object(service, "load_settings", return_value=(settings, policy)))
+        self.enterContext(patch.object(service, "service_settings", return_value=(settings, policy, {})))
         templates = {timer: template, units / service.SOCKET: template}
         self.enterContext(patch.object(service, "prepare", return_value=templates))
         with patch("builtins.print"):

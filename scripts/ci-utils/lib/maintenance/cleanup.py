@@ -29,6 +29,7 @@ from .policy import (
     image_decision,
     network_decision,
     timestamp,
+    validate_runner_policy,
 )
 
 
@@ -212,6 +213,12 @@ class Inventory:
             item = self.inspect(kind, identifier)
             if item is not None:
                 self.objects[kind].append(item)
+        if kind == "images" and self.report.context.get("profile") == "runner":
+            # A pull can change aliases between listing and inspection.
+            inspected = {image_identity(item) for item in self.objects[kind]}
+            self.protected_images.update(
+                record["Id"] for record in records if image_identity(record) not in inspected
+            )
 
     def inspect(self, kind, identifier):
         try:
@@ -245,8 +252,50 @@ class Inventory:
                 raise Failure(2, "cannot establish protected image identity")
             self.protected_images.add(identifier)
 
+    def mounted_images(self, containers):
+        """Return mounted image IDs, or None when image removal must wait."""
+        sources = set()
+        for item in containers:
+            # The runtime mount's Source is a host path. Name holds the image reference.
+            for config, key in ((item["HostConfig"], "Source"), (item, "Name")):
+                mounts = config.get("Mounts")
+                if mounts is None:
+                    continue
+                if not isinstance(mounts, list):
+                    return None
+                for mount in mounts:
+                    if not isinstance(mount, dict) or not isinstance(mount.get("Type"), str):
+                        return None
+                    if mount["Type"] == "image":
+                        source = mount.get(key)
+                        if not isinstance(source, str) or not source:
+                            return None
+                        sources.add(source)
+
+        image_ids = set()
+        for source in sources:
+            if IMAGE_ID.fullmatch(source):
+                image_ids.add(source)
+                continue
+            # A tag can move before the first inventory. Only resolve pinned digests.
+            name, _, digest = source.partition("@")
+            if not name or not IMAGE_ID.fullmatch(digest):
+                return None
+            try:
+                image = self.engine.inspect("images", source)
+            except APIError as error:
+                if error.status == 404:
+                    return None
+                raise
+            identifier = image.get("Id") if isinstance(image, dict) else None
+            if not isinstance(identifier, str) or not IMAGE_ID.fullmatch(identifier):
+                return None
+            image_ids.add(identifier)
+        return image_ids
+
     def references(self, exclude=()):
         image_ids, network_ids = set(), set()
+        containers = [item for item in self.objects["containers"] if item["Id"] not in exclude]
 
         def reserve_network(reference):
             if not isinstance(reference, str):
@@ -263,9 +312,7 @@ class Inventory:
                 ):
                     network_ids.add(network["Id"])
 
-        for item in self.objects["containers"]:
-            if item["Id"] in exclude:
-                continue
+        for item in containers:
             identifier = item.get("Image")
             settings = item.get("NetworkSettings")
             networks = settings.get("Networks") if isinstance(settings, dict) else None
@@ -295,7 +342,10 @@ class Inventory:
                     reserve_network(name)
                 else:
                     raise Failure(5, "cannot establish container network identity")
-        return image_ids, network_ids
+        mounted = self.mounted_images(containers)
+        if mounted is None:
+            return None, network_ids
+        return image_ids | mounted, network_ids
 
 
 def accounting(engine):
@@ -315,6 +365,18 @@ def accounting(engine):
         return None
 
 
+def image_identity(item):
+    def aliases(key):
+        values = item.get(key)
+        if key in item and values is None:
+            return frozenset()
+        if isinstance(values, list) and all(isinstance(value, str) for value in values):
+            return frozenset(values)
+        return None  # The policy excludes missing or malformed aliases.
+
+    return item["Id"], aliases("RepoTags"), aliases("RepoDigests")
+
+
 def is_tagged(item):
     tags = item.get("RepoTags")
     # Unknown aliases must reach the policy's exclusion path without crashing.
@@ -324,10 +386,8 @@ def is_tagged(item):
 
 
 def image_profile(item, policy, profile, pressure):
-    if profile == "runner":
-        return Decision(False, "manual-image-management")
     tagged = is_tagged(item)
-    if tagged and (profile != "weekly" or policy["tagged_image_trigger"] == "disabled"):
+    if tagged and (profile == "daily" or policy["tagged_image_trigger"] == "disabled"):
         return Decision(False, "tagged-image-profile-disabled")
     if tagged and policy["tagged_image_trigger"] == "pressure":
         if pressure["pressured"] is None:
@@ -366,10 +426,10 @@ def plan(inventory, now, profile, report):
         inventory.engine.remaining()
         disabled = image_profile(item, policy, profile, inventory.pressure())
         choice = image_decision(
-            item, policy, now, image_refs, inventory.protected_images
+            item, policy, now, image_refs, inventory.protected_images, runner=profile == "runner"
         )
         later = image_decision(
-            item, policy, now, later_image_refs, inventory.protected_images
+            item, policy, now, later_image_refs, inventory.protected_images, runner=profile == "runner"
         )
         if disabled:
             choice = disabled if choice.eligible else choice
@@ -406,7 +466,7 @@ def same_run(before, after):
                     for key in ("Id", "Config", "Name", "HostConfig")))
 
 
-def graceful_exit(inventory, item, guard, now, report):
+def stop_overdue(inventory, item, guard, now, report):
     engine = inventory.engine
     identifier = item["Id"]
 
@@ -415,12 +475,16 @@ def graceful_exit(inventory, item, guard, now, report):
         # Reserve the grace period and one Docker operation before committing to a stop.
         if engine.deadline - time.monotonic() <= GRACE_SECONDS + engine.operation_timeout:
             report.action("skip", "containers", identifier, reason="insufficient-run-time")
-            raise Failure(5, "insufficient run time for another graceful stop")
+            raise Failure(5, "insufficient run time for another stop signal")
 
     engine.terminate(identifier, check_signal)
-    report.action("signaled", "containers", identifier)
+    report.action("signaled", "containers", identifier, signal="SIGTERM")
+    forced = False
     deadline = time.monotonic() + GRACE_SECONDS
     while True:
+        expired = time.monotonic() >= deadline
+        if expired and not forced:
+            engine.preflight(inventory.policy["expected_daemon_id"])
         current = inventory.inspect("containers", identifier)
         if current is None:
             return False
@@ -431,7 +495,16 @@ def graceful_exit(inventory, item, guard, now, report):
         state = current["State"]
         if state["Status"] == "exited" and state.get("Running") is False:
             return True
-        if time.monotonic() >= deadline:
+        if decision.reason != "stop-overdue":
+            report.action("skip", "containers", identifier, reason="changed-after-signal")
+            return False
+        if expired and not forced:
+            engine.terminate(identifier, check_signal, force=True)
+            report.action("signaled", "containers", identifier, signal="SIGKILL")
+            forced = True
+            deadline = time.monotonic() + GRACE_SECONDS
+            continue
+        if expired:
             report.action("skip", "containers", identifier, reason="still-running")
             return False
         time.sleep(0.25)
@@ -440,6 +513,8 @@ def graceful_exit(inventory, item, guard, now, report):
 def apply(inventory, cache, guard, now, profile, report):
     policy = inventory.policy
     engine = inventory.engine
+    if profile == "runner":
+        stable_images = {image_identity(item) for item in inventory.objects["images"]}
     for stage, kind in (
         ("containers", "containers"),
         ("networks", "networks"),
@@ -456,6 +531,11 @@ def apply(inventory, cache, guard, now, profile, report):
                 cache.prune(now, guard.check)
             else:
                 inventory.load()
+                if profile == "runner":
+                    # Only images unchanged since the first inventory can be removed.
+                    stable_images.intersection_update(
+                        image_identity(item) for item in inventory.objects["images"]
+                    )
                 for initial in inventory.objects[kind]:
                     engine.remaining()
                     if kind == "images" and is_tagged(initial) != (
@@ -468,9 +548,12 @@ def apply(inventory, cache, guard, now, profile, report):
                         choice = container_decision(initial, policy, now, runner=profile == "runner")
                     elif kind == "networks":
                         choice = network_decision(initial, policy, now)
+                    elif profile == "runner" and image_identity(initial) not in stable_images:
+                        choice = Decision(False, "image-changed")
                     else:
                         choice = image_decision(
-                            initial, policy, now, protected=inventory.protected_images
+                            initial, policy, now, protected=inventory.protected_images,
+                            runner=profile == "runner",
                         )
                         if choice.eligible:
                             choice = (
@@ -483,10 +566,11 @@ def apply(inventory, cache, guard, now, profile, report):
                         report.decision(kind, initial, choice)
                         continue
                     guard.check()
-                    if choice.reason == "graceful-stop":
+                    if choice.reason == "stop-overdue":
                         engine.preflight(policy["expected_daemon_id"])
                     if kind != "containers":
                         inventory.refresh("containers")
+                        image_refs, network_refs = inventory.references()
                     if kind == "images":
                         inventory.resolve_protections()
                     item = inventory.inspect(kind, initial["Id"])
@@ -500,9 +584,11 @@ def apply(inventory, cache, guard, now, profile, report):
                         ):
                             choice = Decision(False, "container-changed")
                     else:
-                        image_refs, network_refs = inventory.references()
                         if kind == "networks":
                             choice = network_decision(item, policy, now, network_refs)
+                        elif profile == "runner" and image_identity(item) not in stable_images:
+                            stable_images.discard(image_identity(initial))
+                            choice = Decision(False, "image-changed")
                         else:
                             choice = image_decision(
                                 item,
@@ -510,6 +596,7 @@ def apply(inventory, cache, guard, now, profile, report):
                                 now,
                                 image_refs,
                                 inventory.protected_images,
+                                runner=profile == "runner",
                             )
                             if choice.eligible:
                                 disabled = image_profile(
@@ -520,8 +607,8 @@ def apply(inventory, cache, guard, now, profile, report):
                                 elif is_tagged(item) != (stage == "tagged-images"):
                                     choice = Decision(False, "image-stage-changed")
                     if profile == "runner" and choice.eligible:
-                        # Reserve the decision, possible SIGTERM and final removal together.
-                        needed = 3 if choice.reason == "graceful-stop" else 2
+                        # Reserve the decision, both possible signals and the removal.
+                        needed = 4 if choice.reason == "stop-overdue" else 2
                         if report.details[kind] + needed > DETAIL_LIMIT:
                             report.action("skip", kind, item["Id"], reason="detail-limit")
                             raise Failure(5, f"{kind} detail limit reached. Remaining cleanup deferred.")
@@ -529,7 +616,7 @@ def apply(inventory, cache, guard, now, profile, report):
                     if not choice.eligible:
                         continue
                     try:
-                        if choice.reason == "graceful-stop" and not graceful_exit(
+                        if choice.reason == "stop-overdue" and not stop_overdue(
                             inventory, item, guard, now, report
                         ):
                             continue
@@ -574,7 +661,7 @@ def apply(inventory, cache, guard, now, profile, report):
                 duration_seconds=round(time.monotonic() - started, 6),
             )
     if profile == "runner" and report.counts["reasons.still-running"]:
-        raise Failure(5, "one or more containers are still running after SIGTERM")
+        raise Failure(5, "one or more containers are still running after SIGKILL")
 
 
 class Parser(argparse.ArgumentParser):
@@ -669,6 +756,8 @@ def main(argv=None):
             )
         }
         policy = load_policy(args.config, os.environ, overrides)
+        if args.profile == "runner":
+            validate_runner_policy(policy)
         check_environment()
         if args.operation == "apply" and not policy["expected_daemon_id"]:
             raise InvalidPolicy("apply requires expected_daemon_id")
@@ -704,7 +793,7 @@ def main(argv=None):
         )
         if args.operation == "apply":
             guard.check()
-        with BuildCache(engine, policy, info["ID"], report) as cache:
+        with BuildCache(engine, policy, info["ID"], report, age_only=args.profile == "runner") as cache:
             cache.preflight()
             observation = None
             if args.observations:
