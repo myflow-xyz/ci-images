@@ -73,6 +73,8 @@ This refreshes cached MyFlow images and removes eligible older tags after verify
 
 ## Daily Docker cleanup on Debian
 
+Use an administrator account for both installation steps. Omit `sudo` if you are already root. The separate `ci-runner` account can use `mfci` or `ci-runner` as its primary group and needs no sudo access.
+
 **1. Install the commands.** Run this once in an empty, private directory outside CI workspaces. This installs all manual tools, including `ci-ops`, under `/usr/local`. It leaves systemd unchanged.
 
 ```bash
