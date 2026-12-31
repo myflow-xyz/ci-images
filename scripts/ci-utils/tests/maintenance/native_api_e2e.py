@@ -97,6 +97,25 @@ class NativeAdmission(unittest.TestCase):
         self.assertTrue(events[-1]["completion_known"])
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
 
+    def test_runner_cannot_apply_a_policy_rolled_back_before_the_lease(self):
+        route = ("GET", "/v1.48/info")
+        info = self.api.routes[route]
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+
+        def rollback():
+            self.api.routes[route] = info
+            self.policy.unlink()
+            return info
+
+        self.api.routes[route] = rollback
+        self.invoke("apply", "--profile", "runner", status=2)
+        self.assertFalse(self.policy.exists())
+        self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
+        self.policy.write_text(json.dumps(policy))
+        self.assertIsNone(self.invoke("status")[0]["maintenance"])
+
     def test_runner_rechecks_admission_and_confirms_exit_before_removing(self):
         from tests.maintenance.test_runner import running
 

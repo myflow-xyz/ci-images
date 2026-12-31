@@ -25,7 +25,7 @@ When migrating from a combined installation, [stop dispatch and drain active req
 
    The installer resolves the Docker CLI, detects the Docker data root and image store, and pins the daemon ID. The containerd image store uses `/var/lib/containerd` by default.
 
-   The installer validates the worker under the service restrictions and checks runner access before enabling the timer. It preserves existing settings, gate records, and the active and enabled states of existing units. It never replaces a custom policy or changes the CLI. Resolve reported prerequisites and rerun the same command after failure. A failed Docker check leaves no placeholder daemon ID.
+   The installer checks the gate and tests the worker with staged defaults before publishing them under the maintenance lock. It checks runner access before enabling the timer. If activation fails, rollback removes the generated defaults. Existing settings, gate records and unit states are preserved. The installer never replaces a custom policy or changes the CLI. Resolve reported prerequisites and rerun the same command after failure.
 
 3. As `ci-runner`, check `ci-ops cleanup schedule`, `ci-ops cleanup status` and `ci-ops cleanup plan`. Use [ci-ops](../scripts/ci-utils/docs/maintenance/ci-ops.md) for logs and immediate execution. No administrator prompt is needed.
 

@@ -87,13 +87,21 @@ def rollback_files():
             raise
 
 
-def write_settings(path, values):
+@contextlib.contextmanager
+def publish_settings(path, values):
     # Publish a complete document without replacing a file created concurrently.
     with tempfile.TemporaryDirectory(dir=path.parent) as staging:
         pending = Path(staging) / path.name
         pending.write_text(json.dumps(values, indent=2) + "\n")
         os.link(pending, path)
-    print(f"Created {path}.", flush=True)
+        try:
+            yield
+        except BaseException:
+            # A replacement belongs to the operator, even during rollback.
+            with contextlib.suppress(FileNotFoundError):
+                if os.path.samestat(pending.stat(), path.lstat()):
+                    path.unlink()
+            raise
 
 
 def runner_groups(issues):
@@ -146,7 +154,7 @@ def retained_gate_group(gate):
     return gate.directory.stat().st_gid
 
 
-def service_settings(bundle):
+def service_settings(bundle, staging):
     if not {"ID=debian", 'ID="debian"'}.intersection(OS_RELEASE.read_text().splitlines()):
         raise ValueError("daily cleanup requires Debian")
     host = Path(SETTINGS)
@@ -210,14 +218,22 @@ def service_settings(bundle):
             + "\nResolve these items and rerun sudo /usr/local/bin/ci-ops cleanup install."
         )
 
-    # Do not persist placeholders on a failed discovery. A retry can detect the host again.
+    # Check the complete configuration without exposing defaults to an active timer.
+    defaults = {}
+    candidate = settings
     if new_policy:
-        write_settings(policy_path, policy)
+        defaults[policy_path] = policy
+        staged_policy = staging / policy_path.name
+        staged_policy.write_text(json.dumps(policy))
+        candidate = dict(settings, policy_path=str(staged_policy))
     if new_host:
-        write_settings(host, settings)
-    settings, policy = load_settings(SETTINGS)
+        defaults[host] = settings
+    if defaults:
+        host = staging / host.name
+        host.write_text(json.dumps(candidate))
+    settings, policy = load_settings(host)
     validate_runner_policy(policy)
-    return settings, policy
+    return settings, policy, defaults
 
 
 def prepare(bundle, settings, gate, staging):
@@ -275,13 +291,14 @@ def check_worker(bundle, settings, gate, staging):
         "ReadWritePaths",
     ):
         properties.append(f"--property={key}={unit['Service'][key]}")
-    path = SETTINGS
+    path = staging / "host.json"
     if not gate.directory.exists():
         temporary = Gate(staging / "gate")
         temporary.initialize(settings["job_gid"])
-        path = staging / "host.json"
         path.write_text(json.dumps(dict(settings, gate_directory=str(temporary.directory))))
         properties.append(f"--property=ReadWritePaths={staging}")
+    elif not path.exists():
+        path = SETTINGS
     run(
         "systemd-run",
         "--quiet",
@@ -401,23 +418,23 @@ def configure(required_version=None):
         # Use the same lock as CLI activation. Never switch the installed tools here.
         fcntl.flock(lock, fcntl.LOCK_EX)
         bundle, version, arch, digest = installed_release(private, required_version)
-        settings, policy = service_settings(bundle)
-        trusted_path(UNITS, directory=True)
-        if policy["endpoint"] != "unix:///var/run/docker.sock":
-            raise ValueError("the packaged service requires unix:///var/run/docker.sock")
-        gate = Gate(settings["gate_directory"])
         with tempfile.TemporaryDirectory(dir="/run") as work:
             staging = Path(work)
+            settings, policy, defaults = service_settings(bundle, staging)
+            trusted_path(UNITS, directory=True)
+            if policy["endpoint"] != "unix:///var/run/docker.sock":
+                raise ValueError("the packaged service requires unix:///var/run/docker.sock")
+            gate = Gate(settings["gate_directory"])
             units = prepare(bundle, settings, gate, staging)
             check_worker(bundle, settings, gate, staging)
-            install_units(units, gate, settings["job_gid"], policy["expected_daemon_id"], digest)
+            install_units(units, gate, settings["job_gid"], policy["expected_daemon_id"], digest, defaults)
     finally:
         os.umask(previous_umask)
         os.close(lock)
     print(f"Configured daily cleanup for ci-runner using installed ci-utils {version} (linux/{arch}).")
 
 
-def install_units(units, gate, group, daemon, digest):
+def install_units(units, gate, group, daemon, digest, defaults):
     new = [name for name in (SOCKET, TIMER) if not (UNITS / name).exists()]
     if not (UNITS / SOCKET).exists() and os.path.lexists("/run/ci-ops-cleanup.sock"):
         raise ValueError("refusing to replace an existing cleanup socket")
@@ -440,6 +457,8 @@ def install_units(units, gate, group, daemon, digest):
                     check_cancelled()
                     # Retain the activity lock through rollback even if the final sync fails.
                     installation.callback(os.close, os.dup(lease.descriptor))
+                    for path, values in defaults.items():
+                        installation.enter_context(publish_settings(path, values))
                     replace = installation.enter_context(rollback_files())
                     for path, template in units.items():
                         with tempfile.TemporaryDirectory(dir=UNITS) as staging:
@@ -457,6 +476,8 @@ def install_units(units, gate, group, daemon, digest):
         if new_gate:
             remove_unused_gate(gate)
         raise
+    for path in defaults:
+        print(f"Created {path}.", flush=True)
     if preserve_stopped_socket:
         print("The cleanup socket remains stopped. Skipped live ci-runner access checks.")
     else:

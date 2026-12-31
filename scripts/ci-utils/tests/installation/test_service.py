@@ -46,7 +46,7 @@ class ServiceSettingsTests(unittest.TestCase):
         )
         release = (bundle, "1.0.0", "arm64", "a" * 64)
         self.enterContext(patch.object(service, "installed_release", return_value=release))
-        self.install_units = self.enterContext(patch.object(service, "install_units"))
+        self.install_units = self.enterContext(patch.object(service, "install_units", wraps=service.install_units))
         self.run = self.enterContext(patch.object(service, "run"))
         self.run.return_value.returncode = 1
         self.enterContext(patch("builtins.print"))
@@ -152,6 +152,40 @@ class ServiceSettingsTests(unittest.TestCase):
         self.assertEqual(gate.directory.stat().st_gid, 2001)
         self.assertEqual(self.snapshot(audit), before)
 
+    def test_policy_repair_checks_the_retained_gate_before_publication(self):
+        self.ready_host()
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+        self.policy.unlink()
+        settings = json.loads(self.host.read_text())
+        self.host.write_text(json.dumps(dict(settings, job_gid=2001)))
+        before = self.snapshot(self.host)
+        with self.assertRaisesRegex(SystemExit, "gate group"):
+            service.install(None)
+        self.assertFalse(self.policy.exists())
+        self.assertEqual(self.snapshot(self.host), before)
+
+    def test_failed_activation_rolls_back_generated_settings(self):
+        self.ready_host()
+        gate = service.Gate(self.state / "gate")
+
+        def fail_plan(*args, **kwargs):
+            if args[-1] == "plan":
+                self.assertIsNotNone(gate.status()["maintenance"])
+                service.load_settings(self.host)
+                raise ValueError("plan failed")
+            return subprocess.CompletedProcess(args, 0)
+
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            self.run.side_effect = fail_plan
+            with self.assertRaisesRegex(SystemExit, "plan failed"):
+                service.install(None)
+            self.assertFalse(self.host.exists())
+            self.assertFalse(self.policy.exists())
+            self.run.side_effect = None
+            service.install(None)
+        service.load_settings(self.host)
+
     def test_incompatible_gate_group_blocks_both_defaults_before_publication(self):
         self.ready_host()
         self.state.mkdir()
@@ -243,12 +277,14 @@ class ServiceSettingsTests(unittest.TestCase):
         with patch.object(service, "render_units"), patch.object(service, "check_worker"):
             service.install(None)
         self.install_units.reset_mock()
+        self.host.unlink()
         policy = json.loads(self.policy.read_text())
         for changes, error in (({"pressure": {"reserve_bytes": -1}}, "reserve"),
                                ({"cache": {"max_unused_age": "1h"}}, "24h")):
             self.policy.write_text(json.dumps({**policy, **changes}))
             with self.assertRaisesRegex(SystemExit, error):
                 service.install(None)
+            self.assertFalse(self.host.exists())
         self.install_units.assert_not_called()
 
 
@@ -277,7 +313,7 @@ class ServiceTests(unittest.TestCase):
         )
         self.enterContext(patch.object(activate, "__file__", str(entry)))
         self.enterContext(patch.multiple(service, PREFIX=prefix, UNITS=units))
-        self.enterContext(patch.object(service, "service_settings", return_value=(settings, policy)))
+        self.enterContext(patch.object(service, "service_settings", return_value=(settings, policy, {})))
         templates = {timer: template, units / service.SOCKET: template}
         self.enterContext(patch.object(service, "prepare", return_value=templates))
         with patch("builtins.print"):

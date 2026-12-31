@@ -228,7 +228,7 @@ def native_result(child, output, server, timeout):
     return raw.decode(), code
 
 
-def maintain(settings, policy, operation, profile, wait_seconds, selected=None):
+def maintain(config, settings, policy, operation, profile, wait_seconds, selected=None):
     if os.geteuid() != 0:
         raise GateError(2, "maintenance requires the native host administrator")
     if profile == "runner":
@@ -262,6 +262,9 @@ def maintain(settings, policy, operation, profile, wait_seconds, selected=None):
         )
         started = False
         try:
+            # Installation can roll back settings read before lease acquisition.
+            if lease and profile == "runner" and load_settings(config) != (settings, policy):
+                raise GateError(2, "runner settings changed before maintenance")
             with tempfile.TemporaryDirectory(
                 prefix="run-", dir=gate.directory.parent
             ) as directory:
@@ -441,11 +444,11 @@ def main(argv=None):
             )
         if args.operation == PROFILE:
             return maintain(
-                settings, policy, "apply" if args.apply else "plan", PROFILE,
+                args.config, settings, policy, "apply" if args.apply else "plan", PROFILE,
                 duration(args.wait), selected,
             )
         return maintain(
-            settings, policy, args.operation, args.profile, duration(args.wait)
+            args.config, settings, policy, args.operation, args.profile, duration(args.wait)
         )
     except (InvalidPolicy, GateError, Failure, OSError) as error:
         code = error.code if isinstance(error, (GateError, Failure)) else 2
