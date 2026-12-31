@@ -10,7 +10,14 @@ The optional [job wrapper](#admit-a-complete-job-lifecycle) coordinates jobs wit
 
 ## Debian runner setup
 
-Use a dedicated Debian host with systemd, a local rootful Docker 28.x or 29.x service on `/var/run/docker.sock`, system-wide Buildx, Python 3.9 or later and the [installer dependencies](../scripts/ci-utils/docs/installation/install.md#dependencies). The [standard runner account](../scripts/docs/setup-runner-user.md) needs its private `ci-runner` group.
+Use a dedicated Debian host with systemd, a local rootful Docker 28.x or 29.x service on `/var/run/docker.sock`, system-wide Buildx, Python 3.9 or later and the [installer dependencies](../scripts/ci-utils/docs/installation/install.md#dependencies).
+
+| Account | Responsibility |
+| --- | --- |
+| Host administrator | Install the CLI and service with `sudo`, or omit `sudo` when running as root. The administrator can use a different login from the runner. |
+| `ci-runner` | Run the five cleanup operations without `sudo`. This non-root account can use `mfci` or the [standard private group](../scripts/docs/setup-runner-user.md) as its primary group. |
+
+The installer leaves user accounts and group memberships unchanged. The local socket belongs to `ci-runner` with mode `0600`. The worker also checks the connecting user ID. Sharing `mfci` or `docker` does not authorize cleanup requests. Docker group members still have direct administrative access to the daemon.
 
 When migrating from a combined installation, [stop dispatch and drain active requests](#rollout-and-rollback) before updating the CLI. Older units follow the `current` link until the service job replaces them. Restore any previously active socket and timer after the service job succeeds.
 
@@ -21,7 +28,9 @@ When migrating from a combined installation, [stop dispatch and drain active req
    sudo /usr/local/bin/ci-ops cleanup install
    ```
 
-   The command checks system tools, the runner account, the local Docker service and the daemon identity. It creates missing `/etc/ci-utils/host.json` and `/etc/ci-utils/cleanup.json` from the installed Linux release. A fresh installation uses the private runner group. When rebuilding `host.json`, the installer reuses a retained gate's group only if its GID is nonzero and `ci-runner` belongs to it. Otherwise it stops before writing defaults.
+   The command checks system tools, the runner account, the local Docker service and the daemon identity. It creates missing `/etc/ci-utils/host.json` and `/etc/ci-utils/cleanup.json` from the installed Linux release. A fresh installation records the runner's primary group ID. When rebuilding `host.json`, the installer reuses a retained gate's group only if its GID is nonzero and `ci-runner` belongs to it. Otherwise it stops before writing defaults.
+
+   Only root can access the maintenance gate directory unless the host explicitly configures [coordinated jobs](#admit-a-complete-job-lifecycle). Rerun the service installer after changing coordination settings. When upgrading an active socket from group access, the installer restarts the socket to apply the new permissions.
 
    The installer resolves the Docker CLI, detects the Docker data root and image store, and pins the daemon ID. The containerd image store uses `/var/lib/containerd` by default.
 

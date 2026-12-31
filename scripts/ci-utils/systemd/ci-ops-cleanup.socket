@@ -3,9 +3,8 @@ Description=Local CI runner cleanup requests
 
 [Socket]
 ListenStream=/run/ci-ops-cleanup.sock
-SocketUser=root
-SocketGroup=ci-runner
-SocketMode=0660
+SocketUser=ci-runner
+SocketMode=0600
 Accept=yes
 MaxConnections=8
 RemoveOnStop=yes

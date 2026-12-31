@@ -105,16 +105,15 @@ def publish_settings(path, values):
 
 
 def runner_groups(issues):
-    groups = []
     try:
         account = pwd.getpwnam("ci-runner")
-        if account.pw_uid != 0 and account.pw_gid != 0 and grp.getgrnam("ci-runner").gr_gid == account.pw_gid:
-            groups = os.getgrouplist("ci-runner", account.pw_gid)
+        primary = account.pw_gid
+        if account.pw_uid and primary and grp.getgrgid(primary).gr_name in ("ci-runner", "mfci"):
+            return primary, os.getgrouplist("ci-runner", primary)
     except KeyError:
         pass
-    if not groups:
-        issues.append("provision the ci-runner account with its private group")
-    return groups
+    issues.append("provide a non-root ci-runner account with primary group mfci or ci-runner")
+    return None, []
 
 
 def check_service_tools(issues):
@@ -165,7 +164,7 @@ def service_settings(bundle, staging):
 
     issues = []
     check_service_tools(issues)
-    groups = runner_groups(issues)
+    primary, groups = runner_groups(issues)
     info = docker_info(issues)
     examples = bundle / "examples/maintenance"
     new_host = not os.path.lexists(host)
@@ -179,11 +178,10 @@ def service_settings(bundle, staging):
         raise GateError(2, f"{policy_path} must be a JSON object")
 
     if new_host:
-        # An ordinary runner needs a group for the maintenance lock, not job admission.
         del settings["participants"], settings["admission_evidence"]
-        if groups:
+        if primary is not None:
             retained = retained_gate_group(Gate(STATE / "gate"))
-            settings["job_gid"] = retained if retained is not None else grp.getgrnam("ci-runner").gr_gid
+            settings["job_gid"] = retained if retained is not None else primary
         binary = shutil.which("docker", path=ENV["PATH"])
         if binary:
             settings["docker_cli"] = str(trusted_path(Path(binary).resolve(strict=True)))
@@ -427,27 +425,34 @@ def configure(required_version=None):
             gate = Gate(settings["gate_directory"])
             units = prepare(bundle, settings, gate, staging)
             check_worker(bundle, settings, gate, staging)
-            install_units(units, gate, settings["job_gid"], policy["expected_daemon_id"], digest, defaults)
+            install_units(units, gate, settings, policy["expected_daemon_id"], digest, defaults)
     finally:
         os.umask(previous_umask)
         os.close(lock)
     print(f"Configured daily cleanup for ci-runner using installed ci-utils {version} (linux/{arch}).")
 
 
-def install_units(units, gate, group, daemon, digest, defaults):
+def install_units(units, gate, settings, daemon, digest, defaults):
     new = [name for name in (SOCKET, TIMER) if not (UNITS / name).exists()]
-    if not (UNITS / SOCKET).exists() and os.path.lexists("/run/ci-ops-cleanup.sock"):
+    socket_unit = UNITS / SOCKET
+    if SOCKET in new and os.path.lexists("/run/ci-ops-cleanup.sock"):
         raise ValueError("refusing to replace an existing cleanup socket")
+    socket_state = None
+    if SOCKET not in new:
+        socket_state = run("systemctl", "show", SOCKET, "--property=ActiveState", "--value").stdout.strip()
     # Only a repeat install can preserve a stopped socket without live runner checks.
-    preserve_stopped_socket = not new and run(
-        "systemctl", "show", SOCKET, "--property=ActiveState", "--value"
-    ).stdout.strip() == "inactive"
+    preserve_stopped_socket = not new and socket_state == "inactive"
+    # Reloading unit files leaves the old listening socket and permissions in place.
+    rebind = socket_state == "active" and socket_unit.read_bytes() != units[socket_unit].read_bytes()
     new_gate = not gate.directory.exists()
+    # Only coordinated jobs need to traverse the gate and register in jobs/.
+    gate_mode = 0o2750 if "participants" in settings else 0o2700
     if new_gate:
         # Publish a fully initialized gate, never a half-built set of locks.
         with tempfile.TemporaryDirectory(dir=gate.directory.parent) as temp:
             staged = Gate(Path(temp) / "gate")
-            staged.initialize(group)
+            staged.initialize(settings["job_gid"])
+            staged.directory.chmod(gate_mode)
             staged.directory.rename(gate.directory)
     try:
         # Commit files and units only after the gate has finalized the lease.
@@ -457,6 +462,11 @@ def install_units(units, gate, group, daemon, digest, defaults):
                     check_cancelled()
                     # Retain the activity lock through rollback even if the final sync fails.
                     installation.callback(os.close, os.dup(lease.descriptor))
+                    rollback = installation.enter_context(contextlib.ExitStack())
+                    previous = gate.directory.stat().st_mode & 0o7777
+                    if previous != gate_mode:
+                        rollback.callback(gate.directory.chmod, previous)
+                        gate.directory.chmod(gate_mode)
                     for path, values in defaults.items():
                         installation.enter_context(publish_settings(path, values))
                     replace = installation.enter_context(rollback_files())
@@ -467,11 +477,16 @@ def install_units(units, gate, group, daemon, digest, defaults):
                             replace(target, path)
                     check_cancelled()
                     run("systemctl", "daemon-reload")
+                    if rebind:
+                        # File rollback reloads the old unit before this callback runs.
+                        rollback.callback(run, "systemctl", "restart", SOCKET, check=False)
+                        run("systemctl", "restart", SOCKET)
                     if not preserve_stopped_socket:
                         installation.enter_context(activate_units(PREFIX, new, check_cancelled))
                 finally:
                     lease.complete()
             check_cancelled()
+            rollback.pop_all()
     except BaseException:
         if new_gate:
             remove_unused_gate(gate)
