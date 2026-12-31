@@ -21,7 +21,9 @@ When migrating from a combined installation, [stop dispatch and drain active req
    sudo /usr/local/bin/ci-ops cleanup install
    ```
 
-   The command checks system tools, the runner account, the local Docker service and the daemon identity. It creates missing `/etc/ci-utils/host.json` and `/etc/ci-utils/cleanup.json` from the installed Linux release. It selects the private runner group, resolves the Docker CLI, detects the Docker data root and image store, and pins the daemon ID. The containerd image store uses `/var/lib/containerd` by default.
+   The command checks system tools, the runner account, the local Docker service and the daemon identity. It creates missing `/etc/ci-utils/host.json` and `/etc/ci-utils/cleanup.json` from the installed Linux release. A fresh installation uses the private runner group. When rebuilding `host.json`, the installer reuses a retained gate's group only if its GID is nonzero and `ci-runner` belongs to it. Otherwise it stops before writing defaults.
+
+   The installer resolves the Docker CLI, detects the Docker data root and image store, and pins the daemon ID. The containerd image store uses `/var/lib/containerd` by default.
 
    The installer validates the worker under the service restrictions and checks runner access before enabling the timer. It preserves existing settings, gate records, and the active and enabled states of existing units. It never replaces a custom policy or changes the CLI. Resolve reported prerequisites and rerun the same command after failure. A failed Docker check leaves no placeholder daemon ID.
 

@@ -137,6 +137,15 @@ def docker_info(issues):
     return None
 
 
+def retained_gate_group(gate):
+    if not os.path.lexists(gate.directory):
+        return None
+    state = gate.status()
+    if state["jobs"] or state["maintenance"]:
+        raise ValueError("drain jobs and reconcile maintenance before installation")
+    return gate.directory.stat().st_gid
+
+
 def service_settings(bundle):
     if not {"ID=debian", 'ID="debian"'}.intersection(OS_RELEASE.read_text().splitlines()):
         raise ValueError("daily cleanup requires Debian")
@@ -165,7 +174,8 @@ def service_settings(bundle):
         # An ordinary runner needs a group for the maintenance lock, not job admission.
         del settings["participants"], settings["admission_evidence"]
         if groups:
-            settings["job_gid"] = grp.getgrnam("ci-runner").gr_gid
+            retained = retained_gate_group(Gate(STATE / "gate"))
+            settings["job_gid"] = retained if retained is not None else grp.getgrnam("ci-runner").gr_gid
         binary = shutil.which("docker", path=ENV["PATH"])
         if binary:
             settings["docker_cli"] = str(trusted_path(Path(binary).resolve(strict=True)))
@@ -212,12 +222,9 @@ def service_settings(bundle):
 
 def prepare(bundle, settings, gate, staging):
     group = settings["job_gid"]
-    if gate.directory.exists():
-        state = gate.status()
-        if state["jobs"] or state["maintenance"]:
-            raise ValueError("drain jobs and reconcile maintenance before installation")
-        if gate.directory.stat().st_gid != group:
-            raise ValueError("gate group does not match job_gid")
+    retained = retained_gate_group(gate)
+    if retained is not None and retained != group:
+        raise ValueError("gate group does not match job_gid")
 
     return render_units(bundle, group, staging)
 

@@ -99,6 +99,7 @@ class ServiceSettingsTests(unittest.TestCase):
         settings, policy = service.load_settings(self.host)
         self.assertNotIn("participants", settings)
         self.assertNotIn("admission_evidence", settings)
+        self.assertEqual(settings["job_gid"], 1001)
         self.assertEqual(settings["docker_cli"], str(self.binary))
         self.assertEqual(settings["storage"]["docker"], str(self.state))
         self.assertIsNone(settings["storage"]["containerd"])
@@ -135,6 +136,33 @@ class ServiceSettingsTests(unittest.TestCase):
                 service.install(None)
                 self.assertTrue(missing.is_file())
                 self.assertEqual(self.snapshot(existing), before)
+
+    def test_missing_host_reuses_the_retained_gate_group(self):
+        self.ready_host()
+        self.state.mkdir()
+        gate = service.Gate(self.state / "gate")
+        gate.initialize(2001)
+        audit = gate.directory / "reconciliations" / "previous.json"
+        audit.write_text("{}\n")
+        before = self.snapshot(audit)
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+            service.install(None)
+        self.assertEqual(json.loads(self.host.read_text())["job_gid"], 2001)
+        self.assertEqual(gate.directory.stat().st_gid, 2001)
+        self.assertEqual(self.snapshot(audit), before)
+
+    def test_incompatible_gate_group_blocks_both_defaults_before_publication(self):
+        self.ready_host()
+        self.state.mkdir()
+        gate = service.Gate(self.state / "gate")
+        gate.initialize(2002)
+        with self.assertRaisesRegex(SystemExit, "job_gid"):
+            service.install(None)
+        self.assertFalse(self.host.exists())
+        self.assertFalse(self.policy.exists())
+        self.assertEqual(gate.directory.stat().st_gid, 2002)
+        self.install_units.assert_not_called()
 
     def test_preserves_a_custom_policy_path_and_never_creates_it(self):
         self.ready_host()
