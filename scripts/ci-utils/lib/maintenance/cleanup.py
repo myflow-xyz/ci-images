@@ -316,6 +316,18 @@ def accounting(engine):
         return None
 
 
+def image_identity(item):
+    def aliases(key):
+        values = item.get(key)
+        if key in item and values is None:
+            return frozenset()
+        if isinstance(values, list) and all(isinstance(value, str) for value in values):
+            return frozenset(values)
+        return None  # The policy excludes missing or malformed aliases.
+
+    return item["Id"], aliases("RepoTags"), aliases("RepoDigests")
+
+
 def is_tagged(item):
     tags = item.get("RepoTags")
     # Unknown aliases must reach the policy's exclusion path without crashing.
@@ -452,6 +464,8 @@ def stop_overdue(inventory, item, guard, now, report):
 def apply(inventory, cache, guard, now, profile, report):
     policy = inventory.policy
     engine = inventory.engine
+    if profile == "runner":
+        stable_images = {image_identity(item) for item in inventory.objects["images"]}
     for stage, kind in (
         ("containers", "containers"),
         ("networks", "networks"),
@@ -468,6 +482,11 @@ def apply(inventory, cache, guard, now, profile, report):
                 cache.prune(now, guard.check)
             else:
                 inventory.load()
+                if profile == "runner":
+                    # Only images unchanged since the first inventory can be removed.
+                    stable_images.intersection_update(
+                        image_identity(item) for item in inventory.objects["images"]
+                    )
                 for initial in inventory.objects[kind]:
                     engine.remaining()
                     if kind == "images" and is_tagged(initial) != (
@@ -480,6 +499,8 @@ def apply(inventory, cache, guard, now, profile, report):
                         choice = container_decision(initial, policy, now, runner=profile == "runner")
                     elif kind == "networks":
                         choice = network_decision(initial, policy, now)
+                    elif profile == "runner" and image_identity(initial) not in stable_images:
+                        choice = Decision(False, "image-changed")
                     else:
                         choice = image_decision(
                             initial, policy, now, protected=inventory.protected_images,
@@ -516,12 +537,10 @@ def apply(inventory, cache, guard, now, profile, report):
                         image_refs, network_refs = inventory.references()
                         if kind == "networks":
                             choice = network_decision(item, policy, now, network_refs)
+                        elif profile == "runner" and image_identity(item) not in stable_images:
+                            stable_images.discard(image_identity(initial))
+                            choice = Decision(False, "image-changed")
                         else:
-                            if profile == "runner" and any(
-                                initial.get(key) != item.get(key) for key in ("RepoTags", "RepoDigests")
-                            ):
-                                # Carry a concurrent retag across the later tagged-image stage.
-                                inventory.protected_images.add(item["Id"])
                             choice = image_decision(
                                 item,
                                 policy,

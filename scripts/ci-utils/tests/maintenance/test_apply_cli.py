@@ -255,6 +255,7 @@ class ApplyCLITests(unittest.TestCase):
             {"RepoTags": ["ghcr.io/myflow-xyz/pki-e2e:stable"]},
             {"RepoTags": ["mirror:5000/myflow-xyz/pki-ci-e2e:v1"]},
             {"RepoDigests": ["mirror:5000/myflow-xyz/ci-go@" + digest]},
+            {"RepoDigests": [{}]},
             {"RepoTags": ["other:dev", "ghcr.io/myflow-xyz/ci-base:1"]},
             {"Config": {"Labels": {"xyz.myflow.cleanup.protect": "true"}}},
             {"Config": {"Labels": {"org.opencontainers.image.source": "https://github.com/myflow-xyz/ci-images"}}},
@@ -277,6 +278,31 @@ class ApplyCLITests(unittest.TestCase):
             self.assertEqual(code, 0, stderr)
             self.assertEqual(set(images), before - candidates)
             self.assertIn(IID, images)
+
+    def test_runner_defers_new_images_and_changed_digests_until_next_apply(self):
+        added = "sha256:" + "5" * 64
+        digests = ["mirror/fixture@sha256:" + digit * 64 for digit in "ab"]
+        images = {
+            IID: dict(image(), RepoDigests=digests.copy()),
+            DANGLING: dict(image(), Id=DANGLING, RepoTags=[]),
+            added: dict(image(), Id=added, RepoTags=["postgres:17"]),
+        }
+        with StatefulAPI({"containers": {}, "networks": {NID: network()}, "images": images}) as api:
+            pulled = images.pop(added)
+
+            def change_images(kind, identifier):
+                if kind == "networks":
+                    images[added] = pulled
+                    images[DANGLING]["RepoDigests"] = ["mirror/other@sha256:" + "c" * 64]
+                    images[IID]["RepoDigests"].reverse()
+
+            api.after_remove = change_images
+            code, _, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(set(images), {added, DANGLING})
+            code, _, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertFalse(images)
 
     def test_multitag_plan_apply_parity_without_reference_refresh(self):
         from tests.maintenance.test_cleanup_cli import CleanupCLITests

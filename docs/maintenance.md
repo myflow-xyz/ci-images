@@ -48,7 +48,7 @@ The timer, `ci-ops cleanup plan` and `ci-ops cleanup run` use the same `runner` 
 | Build cache | Prune only eligible unused records whose last use is known and older than 24 hours on the default builder. The service applies no space budget. Docker's own garbage collection runs independently. |
 | Volumes | Preserve all volumes. |
 
-Runner image cleanup protects `ci-*`, `pki-e2e` and `pki-ci-e2e` repository names across registries. A matching tag or digest protects the entire image. The worker also keeps images with the MyFlow CI source label, multi-tag images, images referenced by any container and explicitly protected resources. The generated `image_scope.mode` is `runner`, which leaves other profiles outside this image scope. An existing empty allowlist still selects no images.
+Runner image cleanup protects `ci-*`, `pki-e2e` and `pki-ci-e2e` repository names across registries. A matching tag or digest protects the entire image. The worker also keeps images with the MyFlow CI source label, multi-tag images, images referenced by any container and explicitly protected resources. If the worker observes a new image ID or a change to an image's tags or digests during cleanup, it defers that image until the next run. The generated `image_scope.mode` is `runner`, which leaves other profiles outside this image scope. An existing empty allowlist still selects no images.
 
 | Producer | Accepted container evidence |
 | --- | --- |

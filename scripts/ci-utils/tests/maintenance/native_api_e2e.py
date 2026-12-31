@@ -155,6 +155,30 @@ class NativeAdmission(unittest.TestCase):
         self.assertEqual(set(self.api.objects["images"]), {DANGLING})
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
 
+    def test_runner_keeps_an_image_tagged_during_container_removal(self):
+        from tests.maintenance.test_runner import running
+
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+        obj = self.api.objects["containers"][CID]
+        obj.update(running())
+        obj["State"].update(Status="exited", Running=False)
+        del obj["Config"]["Labels"]["xyz.myflow.ci.job"]
+        image = self.api.objects["images"][DANGLING]
+        image["Metadata"] = {"LastTagTime": "0001-01-01T00:00:00Z"}
+
+        def pull(kind, identifier):
+            if kind == "containers":
+                image["RepoTags"] = ["postgres:17"]
+
+        self.api.after_remove = pull
+        events = self.invoke("apply", "--profile", "runner")
+        self.assertNotIn(CID, self.api.objects["containers"])
+        self.assertEqual(set(self.api.objects["images"]), {DANGLING})
+        self.assertEqual(image["RepoTags"], ["postgres:17"])
+        self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "image-changed" for e in events))
+
     def test_setup_refusal_releases_admission_without_worker_requests(self):
         interpreter = self.root / "python3"
         shutil.copy2(sys.executable, interpreter)
