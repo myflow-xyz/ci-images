@@ -15,7 +15,7 @@ import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 
-from tests.maintenance.api_fixture import APIFixture, daemon_routes
+from tests.maintenance.api_fixture import APIFixture, daemon_routes, image_summary
 from tests.maintenance.cache_fixture import CacheTools
 from lib.maintenance.ci_docker_gate import Gate, LeaseServer
 from lib.maintenance.policy import configuration
@@ -51,7 +51,10 @@ class StatefulAPI(APIFixture):
         ):
             routes[("GET", "/v1.48" + listing)] = lambda kind=kind: (
                 200,
-                [{"Id": key} for key in self.objects[kind]],
+                [
+                    image_summary(item) if kind == "images" else {"Id": key}
+                    for key, item in self.objects[kind].items()
+                ],
             )
             for identifier in self.objects[kind]:
                 path = "/v1.48/" + kind + "/" + urllib.parse.quote(identifier, safe="")
@@ -303,6 +306,29 @@ class ApplyCLITests(unittest.TestCase):
             code, _, stderr = self.invoke(api, profile="runner")
             self.assertEqual(code, 0, stderr)
             self.assertFalse(images)
+
+    def test_runner_defers_a_digest_change_seen_only_in_a_later_listing(self):
+        with StatefulAPI() as api:
+            api.objects["containers"].clear()
+            images = api.objects["images"]
+            images[DANGLING]["RepoDigests"] = ["mirror/fixture@sha256:" + c * 64 for c in "ab"]
+
+            def add_digest(kind, identifier):
+                if kind == "networks":
+                    images[IID]["RepoDigests"] = ["mirror/other@sha256:" + "c" * 64]
+
+            def inspect(kind, identifier):
+                if kind == "images" and identifier == IID:
+                    images[IID]["RepoDigests"] = []
+                if kind == "images" and identifier == DANGLING:
+                    images[DANGLING]["RepoDigests"].reverse()
+
+            api.after_remove = add_digest
+            api.before_inspect = inspect
+            code, _, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertNotIn(NID, api.objects["networks"])
+            self.assertEqual(set(images), {IID})
 
     def test_multitag_plan_apply_parity_without_reference_refresh(self):
         from tests.maintenance.test_cleanup_cli import CleanupCLITests

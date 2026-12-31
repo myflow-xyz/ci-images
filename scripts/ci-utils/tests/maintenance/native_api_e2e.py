@@ -155,6 +155,25 @@ class NativeAdmission(unittest.TestCase):
         self.assertEqual(set(self.api.objects["images"]), {DANGLING})
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
 
+    def test_runner_defers_a_pull_between_first_image_list_and_inspect(self):
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+        image = self.api.objects["images"][DANGLING]
+        image["Metadata"] = {"LastTagTime": "0001-01-01T00:00:00Z"}
+
+        def pull(kind, identifier):
+            if kind == "images" and identifier == DANGLING and not image["RepoTags"]:
+                image["RepoTags"] = ["postgres:17"]
+
+        self.api.before_inspect = pull
+        self.invoke("apply", "--profile", "runner")
+        self.assertIn(DANGLING, self.api.objects["images"])
+        self.assertEqual(image["RepoTags"], ["postgres:17"])
+        self.assertFalse(any(method == "DELETE" and "/images/" in path for method, path in self.api.requests))
+        self.invoke("apply", "--profile", "runner")
+        self.assertNotIn(DANGLING, self.api.objects["images"])
+
     def test_runner_keeps_an_image_tagged_during_container_removal(self):
         from tests.maintenance.test_runner import running
 

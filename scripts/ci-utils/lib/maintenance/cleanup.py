@@ -213,6 +213,12 @@ class Inventory:
             item = self.inspect(kind, identifier)
             if item is not None:
                 self.objects[kind].append(item)
+        if kind == "images" and self.report.context.get("profile") == "runner":
+            # A pull can change aliases between listing and inspection.
+            inspected = {image_identity(item) for item in self.objects[kind]}
+            self.protected_images.update(
+                record["Id"] for record in records if image_identity(record) not in inspected
+            )
 
     def inspect(self, kind, identifier):
         try:
