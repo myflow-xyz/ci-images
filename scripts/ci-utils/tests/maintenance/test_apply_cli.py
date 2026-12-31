@@ -282,6 +282,36 @@ class ApplyCLITests(unittest.TestCase):
             self.assertEqual(set(images), before - candidates)
             self.assertIn(IID, images)
 
+    def test_runner_rechecks_image_mounts_before_each_removal(self):
+        with StatefulAPI() as api:
+            holder = api.objects["containers"][CID]
+            holder["Config"]["Labels"] = {}
+            holder["Image"] = "sha256:" + "9" * 64
+            api.objects["images"][IID]["RepoTags"] = []
+
+            def attach(kind, identifier):
+                if kind == "images" and identifier == IID:
+                    holder["Mounts"] = [{"Type": "image", "Name": DANGLING, "Source": "/merged"}]
+
+            api.after_remove = attach
+            code, events, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(set(api.objects["images"]), {DANGLING})
+            self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "referenced" for e in events))
+
+    def test_unresolved_image_mount_defers_image_removal(self):
+        for mount in ({"Type": "image"}, {"Type": "image", "Source": "missing:tag"}):
+            with self.subTest(mount=mount), StatefulAPI() as api:
+                holder = api.objects["containers"][CID]
+                holder["Config"]["Labels"] = {}
+                holder["NetworkSettings"]["Networks"] = {}
+                holder["HostConfig"]["Mounts"] = [mount]
+                code, events, stderr = self.invoke(api, profile="runner")
+                self.assertEqual(code, 0, stderr)
+                self.assertTrue(any(e.get("reason") == "indeterminate-image-mount" for e in events))
+                self.assertIn(DANGLING, api.objects["images"])
+                self.assertNotIn(NID, api.objects["networks"])
+
     def test_runner_defers_new_images_and_changed_digests_until_next_apply(self):
         added = "sha256:" + "5" * 64
         digests = ["mirror/fixture@sha256:" + digit * 64 for digit in "ab"]

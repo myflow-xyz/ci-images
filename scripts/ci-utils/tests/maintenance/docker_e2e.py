@@ -271,6 +271,30 @@ class DockerE2E(unittest.TestCase):
         self.assertTrue(self.exists("image", keep))
         self.assertTrue(self.exists("image", IMAGE))
 
+    def test_image_mount_preserves_source_until_container_removal(self):
+        reference, identifier = self.build("mounted")
+        mount = f"type=image,source={reference},target=/data"
+        holder = docker(
+            "run", "--detach", "--network=none", "--pull=never",
+            "--mount", mount, IMAGE, "sleep", "120",
+        )
+        self.policy["image_scope"] = {"ids": [identifier]}
+        self.save()
+        time.sleep(2)
+        try:
+            plan = self.host("plan", "--profile", "weekly")
+            applied = self.host("apply", "--profile", "weekly")
+            self.assertTrue(self.exists("image", identifier))
+            for events in (plan, applied):
+                self.assertTrue(any(
+                    e.get("id") == identifier and e.get("reason") == "referenced" for e in events
+                ))
+            docker("rm", self.create("--mount", mount))
+        finally:
+            docker("rm", "--force", holder)
+        self.host("apply", "--profile", "weekly")
+        self.assertFalse(self.exists("image", identifier))
+
     def test_multitag_image_is_excluded_by_plan_and_apply(self):
         reference, identifier = self.build("multiple-tags")
         repository = reference.rsplit(":", 1)[0]

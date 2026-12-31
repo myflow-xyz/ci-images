@@ -252,8 +252,46 @@ class Inventory:
                 raise Failure(2, "cannot establish protected image identity")
             self.protected_images.add(identifier)
 
+    def mounted_images(self, containers):
+        """Return mounted image IDs, or None when image removal must wait."""
+        sources = set()
+        for item in containers:
+            # The runtime mount's Source is a host path. Name holds the image reference.
+            for config, key in ((item["HostConfig"], "Source"), (item, "Name")):
+                mounts = config.get("Mounts")
+                if mounts is None:
+                    continue
+                if not isinstance(mounts, list):
+                    return None
+                for mount in mounts:
+                    if not isinstance(mount, dict) or not isinstance(mount.get("Type"), str):
+                        return None
+                    if mount["Type"] == "image":
+                        source = mount.get(key)
+                        if not isinstance(source, str) or not source:
+                            return None
+                        sources.add(source)
+
+        image_ids = set()
+        for source in sources:
+            if IMAGE_ID.fullmatch(source):
+                image_ids.add(source)
+                continue
+            try:
+                image = self.engine.inspect("images", source)
+            except APIError as error:
+                if error.status == 404:
+                    return None
+                raise
+            identifier = image.get("Id") if isinstance(image, dict) else None
+            if not isinstance(identifier, str) or not IMAGE_ID.fullmatch(identifier):
+                return None
+            image_ids.add(identifier)
+        return image_ids
+
     def references(self, exclude=()):
         image_ids, network_ids = set(), set()
+        containers = [item for item in self.objects["containers"] if item["Id"] not in exclude]
 
         def reserve_network(reference):
             if not isinstance(reference, str):
@@ -270,9 +308,7 @@ class Inventory:
                 ):
                     network_ids.add(network["Id"])
 
-        for item in self.objects["containers"]:
-            if item["Id"] in exclude:
-                continue
+        for item in containers:
             identifier = item.get("Image")
             settings = item.get("NetworkSettings")
             networks = settings.get("Networks") if isinstance(settings, dict) else None
@@ -302,7 +338,10 @@ class Inventory:
                     reserve_network(name)
                 else:
                     raise Failure(5, "cannot establish container network identity")
-        return image_ids, network_ids
+        mounted = self.mounted_images(containers)
+        if mounted is None:
+            return None, network_ids
+        return image_ids | mounted, network_ids
 
 
 def accounting(engine):
@@ -527,6 +566,7 @@ def apply(inventory, cache, guard, now, profile, report):
                         engine.preflight(policy["expected_daemon_id"])
                     if kind != "containers":
                         inventory.refresh("containers")
+                        image_refs, network_refs = inventory.references()
                     if kind == "images":
                         inventory.resolve_protections()
                     item = inventory.inspect(kind, initial["Id"])
@@ -540,7 +580,6 @@ def apply(inventory, cache, guard, now, profile, report):
                         ):
                             choice = Decision(False, "container-changed")
                     else:
-                        image_refs, network_refs = inventory.references()
                         if kind == "networks":
                             choice = network_decision(item, policy, now, network_refs)
                         elif profile == "runner" and image_identity(item) not in stable_images:

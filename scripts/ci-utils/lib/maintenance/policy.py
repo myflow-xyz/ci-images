@@ -467,6 +467,8 @@ def image_safety(item, policy, referenced=(), protected=()):
 
 
 def image_decision(item, policy, now, referenced=(), protected=(), *, runner=False):
+    if referenced is None:
+        return Decision(False, "indeterminate-image-mount")
     safety = image_safety(item, policy, referenced, protected)
     if not safety.eligible:
         return safety

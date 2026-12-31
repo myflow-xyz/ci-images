@@ -155,6 +155,27 @@ class NativeAdmission(unittest.TestCase):
         self.assertEqual(set(self.api.objects["images"]), {DANGLING})
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
 
+    def test_runner_preserves_an_image_mounted_by_an_unmanaged_container(self):
+        policy = json.loads(self.policy.read_text())
+        policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
+        self.policy.write_text(json.dumps(policy))
+        holder = self.api.objects["containers"][CID]
+        holder["Config"]["Labels"] = {}
+        holder["State"] = {"Status": "running", "Running": True}
+        source = "fixtures/data:stable"
+        image = self.api.objects["images"][DANGLING]
+        image["RepoTags"] = [source]
+        self.api.routes[("GET", "/v1.48/images/fixtures%2Fdata%3Astable/json")] = (200, image)
+        holder["HostConfig"]["Mounts"] = [{"Type": "image", "Source": source, "Target": "/data"}]
+        for operation in ("plan", "apply"):
+            events = self.invoke(operation, "--profile", "runner")
+            self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "referenced" for e in events))
+        self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
+        del holder["HostConfig"]["Mounts"]
+        self.invoke("apply", "--profile", "runner")
+        self.assertNotIn(DANGLING, self.api.objects["images"])
+        self.assertIn(CID, self.api.objects["containers"])
+
     def test_runner_defers_a_pull_between_first_image_list_and_inspect(self):
         policy = json.loads(self.policy.read_text())
         policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
