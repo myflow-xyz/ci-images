@@ -212,7 +212,7 @@ def configuration(value, environ=None, overrides=None):
         raise InvalidPolicy("invalid tagged_image_trigger")
     scope = policy["image_scope"]
     if (
-        scope["mode"] not in ("allowlist", "daemon-wide")
+        scope["mode"] not in ("allowlist", "daemon-wide", "runner")
         or type(scope["daemon_wide_approved"]) is not bool
     ):
         raise InvalidPolicy("invalid image_scope")
@@ -260,6 +260,14 @@ def configuration(value, environ=None, overrides=None):
     return policy
 
 
+def validate_runner_policy(policy):
+    for key in ("container_min_age", "network_min_age", "dangling_image_min_age", "tagged_image_min_age"):
+        if duration(policy[key]) < 86400:
+            raise InvalidPolicy(f"runner policy requires {key} of at least 24h")
+    if duration(policy["cache"]["max_unused_age"]) < 86400:
+        raise InvalidPolicy("runner policy requires cache.max_unused_age of at least 24h")
+
+
 def timestamp(value):
     if not isinstance(value, str):
         return None
@@ -268,7 +276,10 @@ def timestamp(value):
                    lambda match: "." + match[1][:6].ljust(6, "0"), value)
     try:
         result = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return result.astimezone(dt.timezone.utc) if result.tzinfo is not None else None
+        # The Engine can serialize an unset Go time as year 1.
+        if result.tzinfo is None or result.year == 1:
+            return None
+        return result.astimezone(dt.timezone.utc)
     except (ValueError, OverflowError):
         return None
 
@@ -311,8 +322,8 @@ def _owned(item, identifiers, nested=False):
     return None
 
 
-def _runner_owner(labels, item, now, running):
-    """Match one producer. Only the exclusive job gate can establish abandonment."""
+def _runner_owner(labels, item, now):
+    """Match one disposable CI producer, with or without a job wrapper."""
     pki = "xyz.myflow.pki.ci."
     net = "org.myflow.mfnet.ci."
     producers = [prefix for prefix in (pki, net, "xyz.myflow.ci.")
@@ -334,13 +345,14 @@ def _runner_owner(labels, item, now, running):
             r"(?:(?:quality|build|required|workload-e2e)/single|"
             r"race/(?:agent-[0-2]|runtime|tooling)|postgres-e2e/postgres-[0-4])", owner
         )
+    job = labels.get("xyz.myflow.ci.job")
     return (producers == ["xyz.myflow.ci."] and labels.get(OWNERSHIP_LABEL) == "true"
-            and (not running or re.fullmatch("[a-f0-9]{32}", labels.get("xyz.myflow.ci.job", ""))))
+            and (job is None or isinstance(job, str) and re.fullmatch("[a-f0-9]{32}", job)))
 
 
 def _runner_state(item, labels, state, min_age, now):
     running = state.get("Status") == "running"
-    if not _runner_owner(labels, item, now, running):
+    if not _runner_owner(labels, item, now):
         return Decision(False, "unconfirmed-runner-owner")
     host = item.get("HostConfig")
     restart = host.get("RestartPolicy") if isinstance(host, dict) else None
@@ -361,7 +373,7 @@ def _runner_state(item, labels, state, min_age, now):
     if started >= now - dt.timedelta(hours=24):
         return Decision(False, "runtime-at-most-24h")
     age = _age(item, min_age, now)
-    return Decision(True, "graceful-stop") if age.eligible else age
+    return Decision(True, "stop-overdue") if age.eligible else age
 
 
 def container_decision(item, policy, now, *, runner=False):
@@ -454,7 +466,9 @@ def image_safety(item, policy, referenced=(), protected=()):
     return Decision(True, "eligible")
 
 
-def image_decision(item, policy, now, referenced=(), protected=()):
+def image_decision(item, policy, now, referenced=(), protected=(), *, runner=False):
+    if referenced is None:
+        return Decision(False, "indeterminate-image-mount")
     safety = image_safety(item, policy, referenced, protected)
     if not safety.eligible:
         return safety
@@ -464,7 +478,25 @@ def image_decision(item, policy, now, referenced=(), protected=()):
         if ref not in ("<none>:<none>", "<none>@<none>")
     ]
     scope = policy["image_scope"]
-    if scope["mode"] != "daemon-wide" and item["Id"] not in scope["ids"]:
+    if runner:
+        labels = _labels(item, nested=True)
+        names = [repository(alias).rsplit("/", 1)[-1] for alias in aliases]
+        if (
+            any(name.startswith("ci-") or name in ("pki-e2e", "pki-ci-e2e") for name in names)
+            or labels.get("org.opencontainers.image.source") == "https://github.com/myflow-xyz/ci-images"
+        ):
+            return Decision(False, "protected-runner-image")
+        metadata = item.get("Metadata")
+        if metadata is not None:
+            last_tag = metadata.get("LastTagTime") if isinstance(metadata, dict) else None
+            # The classic Docker store can report Go's zero time for a pulled image.
+            if last_tag != "0001-01-01T00:00:00Z":
+                tagged_at = timestamp(last_tag)
+                if tagged_at is None or tagged_at >= now - dt.timedelta(hours=24):
+                    return Decision(False, "recent-or-unknown-tag-time")
+    if scope["mode"] == "runner" and not runner:
+        return Decision(False, "outside-image-scope")
+    if scope["mode"] == "allowlist" and item["Id"] not in scope["ids"]:
         repos = {repository(ref) for ref in scope["repositories"]}
         refs = {reference_name(ref) for ref in scope["references"]}
         # Removing an ID also affects its aliases. Require every alias in scope.

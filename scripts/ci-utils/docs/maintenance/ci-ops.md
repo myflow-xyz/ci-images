@@ -6,7 +6,11 @@ The [system-wide CLI installation](../installation/install.md#debian-service-ins
 sudo /usr/local/bin/ci-ops cleanup install
 ```
 
-Installation runs locally and requires root. The socket accepts only the operations below. Run them as `ci-runner` without elevation after the service is installed. Use `ci-ops cleanup --help` offline.
+Installation runs locally and requires root. It generates missing `/etc/ci-utils/host.json` and `/etc/ci-utils/cleanup.json` from the installed templates. It preserves existing files. A dedicated runner needs no manual configuration or job wrapper. Resolve missing prerequisites and rerun the same command. The timer stays unchanged until checks pass.
+
+The [runner policy](../../../../docs/maintenance.md#runner-policy) requires a strict age over 24 hours, including cache last use. An overdue disposable CI container can receive SIGKILL ten seconds after SIGTERM. Unwrapped jobs can overlap cleanup. Unused images are eligible except for protected images, including `ci-*`, `pki-e2e` and `pki-ci-e2e`. Volumes are preserved.
+
+The socket accepts only the operations below. Run them as `ci-runner` without elevation after the service is installed. Use `ci-ops cleanup --help` offline.
 
 | Command | Result |
 | --- | --- |

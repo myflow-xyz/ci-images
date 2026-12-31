@@ -21,7 +21,7 @@ from lib.maintenance.ci_docker_reconcile import reconcile
 from lib.maintenance.ci_docker_storage import measure
 from lib.maintenance.cleanup import build_metadata, reject_constant, strict_object
 from lib.maintenance.engine import Engine, Failure
-from lib.maintenance.policy import InvalidPolicy, configuration, duration
+from lib.maintenance.policy import InvalidPolicy, configuration, duration, validate_runner_policy
 from lib.images.remove_images import PROFILE, scope_hash, versions
 
 
@@ -92,12 +92,12 @@ def load_settings(path):
         "policy_path",
         "gate_directory",
         "job_gid",
-        "participants",
-        "admission_evidence",
         "docker_cli",
         "storage",
     }
-    if not isinstance(settings, dict) or set(settings) != fields:
+    if not isinstance(settings, dict) or set(settings) not in (
+        fields, fields | {"participants", "admission_evidence"}
+    ):
         raise GateError(2, "host settings have missing or unknown fields")
     if type(settings["schema_version"]) is not int or settings["schema_version"] != 1:
         raise GateError(2, "host schema_version must be 1")
@@ -106,8 +106,8 @@ def load_settings(path):
         for key in ("policy_path", "gate_directory", "docker_cli")
     ):
         raise GateError(2, "host paths must be nonempty strings")
-    participants = settings["participants"]
-    if (
+    participants = settings.get("participants")
+    if "participants" in settings and (
         not isinstance(participants, list)
         or not participants
         or len(participants) > 256
@@ -121,8 +121,10 @@ def load_settings(path):
         raise GateError(
             2, "declare every daemon participant for the shared-job-lease adapter"
         )
-    evidence = settings["admission_evidence"]
-    if not isinstance(evidence, str) or not 16 <= len(evidence) <= 1024:
+    evidence = settings.get("admission_evidence")
+    if "admission_evidence" in settings and (
+        not isinstance(evidence, str) or not 16 <= len(evidence) <= 1024
+    ):
         raise GateError(
             2, "a reviewed complete-lifecycle admission evidence reference is required"
         )
@@ -226,20 +228,11 @@ def native_result(child, output, server, timeout):
     return raw.decode(), code
 
 
-def maintain(settings, policy, operation, profile, wait_seconds, selected=None):
+def maintain(config, settings, policy, operation, profile, wait_seconds, selected=None):
     if os.geteuid() != 0:
         raise GateError(2, "maintenance requires the native host administrator")
     if profile == "runner":
-        for key in ("container_min_age", "network_min_age"):
-            if duration(policy[key]) < 86400:
-                raise GateError(2, f"runner policy requires {key} of at least 24h")
-        if policy["pressure"]["reserve_bytes"] is None:
-            raise GateError(2, "runner policy requires a reviewed capacity reserve")
-        if any(
-            "REPLACE_WITH" in value
-            for value in [settings["admission_evidence"], *settings["participants"]]
-        ):
-            raise GateError(2, "runner policy needs reviewed job lifecycle evidence")
+        validate_runner_policy(policy)
     gate = Gate(settings["gate_directory"])
     gate._validate()
     engine = Engine(policy["endpoint"])
@@ -269,6 +262,9 @@ def maintain(settings, policy, operation, profile, wait_seconds, selected=None):
         )
         started = False
         try:
+            # Installation can roll back settings read before lease acquisition.
+            if lease and profile == "runner" and load_settings(config) != (settings, policy):
+                raise GateError(2, "runner settings changed before maintenance")
             with tempfile.TemporaryDirectory(
                 prefix="run-", dir=gate.directory.parent
             ) as directory:
@@ -448,11 +444,11 @@ def main(argv=None):
             )
         if args.operation == PROFILE:
             return maintain(
-                settings, policy, "apply" if args.apply else "plan", PROFILE,
+                args.config, settings, policy, "apply" if args.apply else "plan", PROFILE,
                 duration(args.wait), selected,
             )
         return maintain(
-            settings, policy, args.operation, args.profile, duration(args.wait)
+            args.config, settings, policy, args.operation, args.profile, duration(args.wait)
         )
     except (InvalidPolicy, GateError, Failure, OSError) as error:
         code = error.code if isinstance(error, (GateError, Failure)) else 2

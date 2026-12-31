@@ -2,7 +2,7 @@
 
 The packaged Debian service uses the separate [runner profile](../../../../docs/maintenance.md#runner-policy). Use [ci-ops cleanup](ci-ops.md) for daily operations as `ci-runner`. The manual profiles below keep their existing behavior.
 
-Coordinate complete runner jobs and guarded Docker maintenance on a local Linux daemon. Set `--config PATH` before the subcommand to override `/etc/ci-utils/host.json`. The settings name a separate root-owned cleanup policy, the daemon participants, their shared group, the Docker CLI, storage roots and the persistent gate. Review and provision these paths as administrator. [Host and service templates](../../examples/maintenance/)
+Coordinate complete runner jobs and guarded Docker maintenance on a local Linux daemon. Set `--config PATH` before the subcommand to override `/etc/ci-utils/host.json`. The packaged service generates the host settings and cleanup policy. Only the optional job wrapper needs a participant list, reviewed lifecycle evidence and capacity reserve. For a manual deployment, review and provision the [host and service templates](../../examples/maintenance/) as administrator.
 
 ```bash
 ci-docker-maintenance status

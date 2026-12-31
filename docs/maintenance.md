@@ -4,48 +4,65 @@ The installed Linux adapter coordinates jobs, measures daemon storage and runs t
 
 ## Deployment inputs
 
-Review the cleanup policy, host settings, job wrapper and service templates. Replace the placeholders with the expected daemon ID, local Unix socket, trusted Docker CLI path, participant group, complete daemon-user inventory, protected references, actual storage paths and job capacity reserve. Keep the files root-owned and outside job workspaces. [Configuration examples](../scripts/ci-utils/examples/maintenance/)
+The packaged Debian service is for dedicated CI runners. It needs no manual JSON edits or job wrapper. Use it only where a recognized CI container running longer than 24 hours can be stopped, even if its job is still working. Unwrapped jobs can overlap cleanup. A job that intends to reuse an old resource later must protect it or create a fresh resource.
 
-The reference adapter uses shared job leases and exclusive maintenance leases. Every daemon user must participate, including native/containerized jobs, pulls, builds, finalizers, manual tools, and background clients. The `participants` list and `admission_evidence` record the reviewed deployment; they do not enforce an external runner's lifecycle by themselves. Unadapted participants prevent apply qualification. A cleanup-only lock or an idle snapshot is insufficient.
+The optional [job wrapper](#admit-a-complete-job-lifecycle) coordinates jobs with maintenance. Keep it for installations that need mutual exclusion from the first Docker operation through teardown. The [manual configuration examples](../scripts/ci-utils/examples/maintenance/) cover that setup.
 
 ## Debian runner setup
 
-Use a dedicated Debian host with systemd, a local rootful Docker 28.x or 29.x service on `/var/run/docker.sock`, system-wide Buildx, Python 3.9 or later and the [installer dependencies](../scripts/ci-utils/docs/installation/install.md#dependencies).
+Use a dedicated Debian host with systemd, a local rootful Docker 28.x or 29.x service on `/var/run/docker.sock`, system-wide Buildx, Python 3.9 or later and the [installer dependencies](../scripts/ci-utils/docs/installation/install.md#dependencies). The [standard runner account](../scripts/docs/setup-runner-user.md) needs its private `ci-runner` group.
 
-When migrating from a combined installation, [stop dispatch and drain active requests](#rollout-and-rollback) before updating the CLI. Older units follow the `current` link until the service job replaces them. Restore any previously active socket and timer after step 4.
+When migrating from a combined installation, [stop dispatch and drain active requests](#rollout-and-rollback) before updating the CLI. Older units follow the `current` link until the service job replaces them. Restore any previously active socket and timer after the service job succeeds.
 
-1. Install the [manual tools system-wide](../README.md#daily-docker-cleanup-on-debian) in a separate job. From a trusted checkout, use `sudo sh scripts/ci-utils/install.sh`. Verify `/usr/local/bin/ci-utils --version` and `/usr/local/bin/ci-ops cleanup install --help`. A per-user installation cannot supply the privileged worker.
-2. Confirm the [standard runner account](../scripts/docs/setup-runner-user.md) has its private group and the reviewed job group. Drain all daemon clients. Verify the [complete job lifecycle](#admit-a-complete-job-lifecycle) and the [rollout checks](#rollout-and-rollback) before enabling automation.
-3. Create the root-owned directories `/etc/ci-utils` and `/var/lib/ci-utils`. Copy the [host and policy examples](../scripts/ci-utils/examples/maintenance/) into `/etc/ci-utils`. Replace all placeholders. Set `pressure.reserve_bytes`, the actual storage paths and a complete participant list with a reference to the lifecycle evidence. Keep `gate_directory` at `/var/lib/ci-utils/gate`. Use minimum container and network ages of at least 24 hours.
-4. Run the service job as an administrator on the same host.
+1. Install the [manual tools system-wide](../README.md#daily-docker-cleanup-on-debian) in a separate job. Verify `/usr/local/bin/ci-utils --version` and `/usr/local/bin/ci-ops cleanup install --help`. A per-user installation cannot supply the privileged worker.
+2. Run the service job as an administrator on the same host.
 
    ```bash
    sudo /usr/local/bin/ci-ops cleanup install
    ```
 
-   The command checks the installed worker under the service restrictions, creates a missing gate once and verifies runner access before enabling the timer. It preserves existing records. A failed setup rolls back unit changes and leaves the CLI installation in place. Resolve any missing prerequisites and retry the service job.
+   The command checks system tools, the runner account, the local Docker service and the daemon identity. It creates missing `/etc/ci-utils/host.json` and `/etc/ci-utils/cleanup.json` from the installed Linux release. A fresh installation uses the private runner group. When rebuilding `host.json`, the installer reuses a retained gate's group only if its GID is nonzero and `ci-runner` belongs to it. Otherwise it stops before writing defaults.
 
-5. As `ci-runner`, check `ci-ops cleanup schedule`, `ci-ops cleanup status` and `ci-ops cleanup plan`. Use [ci-ops](../scripts/ci-utils/docs/maintenance/ci-ops.md) for logs and immediate execution. No administrator prompt is needed.
+   The installer resolves the Docker CLI, detects the Docker data root and image store, and pins the daemon ID. The containerd image store uses `/var/lib/containerd` by default.
+
+   The installer checks the gate and tests the worker with staged defaults before publishing them under the maintenance lock. It checks runner access before enabling the timer. If activation fails, rollback removes the generated defaults. Existing settings, gate records and unit states are preserved. The installer never replaces a custom policy or changes the CLI. Resolve reported prerequisites and rerun the same command after failure.
+
+3. As `ci-runner`, check `ci-ops cleanup schedule`, `ci-ops cleanup status` and `ci-ops cleanup plan`. Use [ci-ops](../scripts/ci-utils/docs/maintenance/ci-ops.md) for logs and immediate execution. No administrator prompt is needed.
 
 The packaged timer runs at 03:00 US Pacific time (`America/Los_Angeles`) with up to ten minutes of jitter. It follows daylight saving changes independently of the host timezone. A missed run can start when the timer next activates. Installation does not submit a cleanup. The timer leaves the weekly schedule alone.
 
-The service and socket worker use the release selected in step 4. Keep that release directory until both units use a replacement. To adopt a CLI upgrade or rollback, drain jobs and repeat steps 4 and 5. Repeat installation preserves the enabled and active states of the timer and socket. If both units exist and the socket is stopped, the installer checks the installed worker and skips live socket checks. After restarting the socket, repeat step 5.
+The service and socket worker use the release selected during service installation. Keep that release directory until both units use a replacement. To adopt a CLI upgrade or rollback, drain jobs and repeat steps 2 and 3. If both units exist and the socket is stopped, the installer checks the installed worker and skips live socket checks. After restarting the socket, repeat step 3.
 
 To cancel service activation, send SIGTERM, SIGHUP or SIGINT to the installer process. Allow the current command to finish or time out and wait for rollback to complete before retrying.
 
 ### Runner policy
 
-The packaged service and manual `ci-ops cleanup run` select the `runner` profile. Both require exclusive access and a known job state. Compare the preview with the expected inventory. An unmatched label is a reason to check the producer. Never use age alone as proof of abandonment.
+The timer, `ci-ops cleanup plan` and `ci-ops cleanup run` use the same `runner` profile. The table describes a new installation. The cutoff is strictly older than 24 hours. An item exactly 24 hours old is kept. Existing policies can extend retention, narrow image scope or disable cache cleanup. A shorter configured age fails validation.
+
+| Resource | Selection and action |
+| --- | --- |
+| Created or exited containers | Remove recognized disposable containers created over 24 hours ago. |
+| Running containers | Require both creation and latest start over 24 hours ago. Send SIGTERM, wait up to ten seconds, recheck the same run and send SIGKILL if it still qualifies. Confirm exit before removal. |
+| Networks | Remove owned local networks created over 24 hours ago only when they have no attachments or container references. |
+| Images | Remove unreferenced tagged and dangling images created over 24 hours ago. Docker's zero tag time means unset. A recent or malformed tag time prevents removal. Creation time can predate a local pull. |
+| Build cache | Prune only eligible unused records whose last use is known and older than 24 hours on the default builder. The service applies no space budget. Docker's own garbage collection runs independently. |
+| Volumes | Preserve all volumes. |
+
+Runner image cleanup protects `ci-*`, `pki-e2e` and `pki-ci-e2e` repository names across registries. A matching tag or digest protects the entire image. The worker also keeps images with the MyFlow CI source label, multi-tag images, images referenced by any container and explicitly protected resources.
+
+Container references include the primary image and each `type=image` mount. Use a full image ID or a repository pinned by SHA-256 digest for image mounts. A tag can move after container creation. If any mount uses only a tag or its original image cannot be identified, the worker defers all image removal. Other cleanup continues.
+
+If the worker observes a new image ID or a change to an image's tags or digests during cleanup, it defers that image until the next run. The generated `image_scope.mode` is `runner`, which leaves other profiles outside this image scope. An existing empty allowlist still selects no images.
 
 | Producer | Accepted container evidence |
 | --- | --- |
-| CI Utils | `xyz.myflow.ci.ephemeral=true`. Running containers also need `xyz.myflow.ci.job` set to the wrapper's 32-character `CI_DOCKER_JOB_ID`. |
+| CI Utils | `xyz.myflow.ci.ephemeral=true`. A job ID is optional. If present, it must be a 32-character lowercase hexadecimal ID. |
 | MFNet | `org.myflow.mfnet.ci.owner` must match the network-infra repository, numeric run and attempt, and a known job and partition. The declared TTL must be 3600 seconds. |
 | PKI | A matching `xyz.myflow.pki.ci.owner`, repository ID and container name for a history or batch job, with an expired `xyz.myflow.pki.ci.expires-at` timestamp. |
 
-A confirmed orphan must be older than `container_min_age` and must have run for more than 24 hours since its latest start. With the default `24h` minimum, a daily scan can first detect it near 48 hours, later after downtime or contention. The worker sends only SIGTERM, waits up to ten seconds and reports survivors. It skips ambiguous, conflicting, protected, paused, restart-managed and builder containers. It skips automatic removal with volume mounts. Created or exited containers and unused owned networks keep creation-age checks. Images and volumes are excluded. Default-builder cache eviction follows the configured policy, including the space target below.
+Set `xyz.myflow.cleanup.protect=true` to keep a resource. The worker skips ambiguous, conflicting, paused, restart-managed and builder containers. It skips automatic removal with volume mounts. A changed run or lost lock prevents escalation. The worker reports survivors and incomplete runs as failures.
 
-Before each SIGTERM, the worker reserves ten seconds plus one configured Docker operation timeout. If the remaining run time is insufficient, it stops the batch with a partial failure (exit 5) and leaves the next container running. An uncertain Docker request still requires reconciliation.
+An exclusive maintenance lock serializes cleanup and defers to registered jobs or unresolved operations. Unwrapped jobs have no record in the lock. The worker rechecks resources immediately before acting. It cannot see a future operation that will use an idle network, image or cache record. Use the optional wrapper if jobs depend on that guarantee.
 
 ### Verify a disposable Debian host
 
@@ -55,9 +72,9 @@ Use an isolated test daemon with the label `ci-utils-test=isolated-debian`, a pr
 
 Install the pinned release system-wide as a Linux administrator. The public command at `/usr/local/bin/ci-docker-maintenance` and the absolute path used by job hooks select the current CLI release. The packaged daily service uses its own selected release. The issuer checks its Linux peer PID and release identity. [Install or upgrade ci-utils](../scripts/ci-utils/docs/installation/install.md)
 
-Create `/etc/ci-utils` and `/var/lib/ci-utils` as root-owned directories. Install the reviewed `host.json` and `cleanup.json` into `/etc/ci-utils` as root-owned regular files, mode `0644` or stricter. The Docker CLI path must also be root-owned. The adapter rejects mutable configuration and symlinked trusted paths.
+For a manual installation without the Debian service, create `/etc/ci-utils` and `/var/lib/ci-utils` as root-owned directories. Install the reviewed `host.json` and `cleanup.json` into `/etc/ci-utils` as root-owned regular files, mode `0644` or stricter. The Docker CLI path must also be root-owned. The adapter rejects mutable configuration and symlinked trusted paths.
 
-For manual installation without the Debian service, provision the gate once and verify the installation with the public command.
+Provision the gate once and verify the manual installation with the public command.
 
 ```sh
 sudo ci-docker-maintenance init
@@ -70,7 +87,9 @@ Existing gate state is never reset by initialization. Retain it across upgrades,
 
 ## Admit a complete job lifecycle
 
-The runner's trusted dispatcher invokes the wrapper before the first Docker operation and keeps the entire job and teardown inside the command:
+For optional coordinated jobs, configure `participants`, `admission_evidence`, a shared `job_gid`, storage paths and a capacity reserve using the [examples](../scripts/ci-utils/examples/maintenance/). Include every daemon client that must be excluded from cleanup. Record the reviewed lifecycle test in `admission_evidence`. The participant list alone cannot enforce job coordination.
+
+The runner's trusted dispatcher invokes the wrapper before the first Docker operation and keeps the entire job and teardown inside the command.
 
 ```sh
 /usr/local/libexec/ci-utils/ci-docker-maintenance job \
@@ -94,15 +113,15 @@ A generic pre/post-job hook is not automatically a qualified integration. Verify
 
 The host measures the configured Docker/containerd backing directories and deduplicates them by filesystem device. Its Docker path must match the daemon's `DockerRootDir`. Containerd image-store deployments require their separate path; classic `overlay2` deployments can explicitly use `null` for it. Review any other storage roots. Inaccessible, incomplete, stale, mismatched, or unknown measurements remain unknown. No container-root `df` result is substituted.
 
-Set `pressure.reserve_bytes` from concurrent-job peak requirements and a margin. Jobs are refused when measurements are unavailable, the reserve is absent or insufficient, or the critical threshold is reached. Maintenance can still run while capacity prevents new jobs. At the default 80% pressure threshold, weekly tagged-image cleanup remains subject to its existing scope, age, and protection. The default critical threshold is 90%. Pressure never authorizes volume deletion or wider image scope.
+For the optional job wrapper, set `pressure.reserve_bytes` from concurrent-job peak requirements and a margin. Wrapped jobs are refused when measurements are unavailable, the reserve is absent or insufficient, or the critical threshold is reached. Maintenance can still run while capacity prevents new jobs. At the default 80% pressure threshold, weekly tagged-image cleanup remains subject to its existing scope, age, and protection. The default critical threshold is 90%. Pressure never authorizes volume deletion or wider image scope.
 
-Review native BuildKit GC with the operator. Scheduled pruning neither disables native GC nor guarantees a seven-day minimum retention after the space-budget stage. Keep backend accounting, host free space, and any VM physical-host measurements separate. Logical reclamation is not proof that a VM disk image shrank.
+Review native BuildKit garbage collection separately. The manual daily and weekly profiles can also evict recent records to meet a space target. Keep backend accounting, host free space, and any VM physical-host measurements separate. Logical reclamation is not proof that a VM disk image shrank.
 
 The native Go and pnpm cache commands operate on the runner's filesystem. Drain all consumers of the selected directories before a reset, including jobs outside the Docker admission gate. [Go cache reset](../scripts/ci-utils/docs/caches/ci-go-cleanup.md) · [pnpm store reset](../scripts/ci-utils/docs/caches/ci-pnpm-cleanup.md)
 
 ## Schedule and run maintenance
 
-`scripts/ci-utils/tests/installation/qualify.sh` builds the native archives and tests the installed commands on isolated Linux engines. Coverage includes both containerd and classic overlay2 stores, BuildKit cache policy, job coordination, protection of in-use resources and recovery after interruption. Qualify the complete job lifecycle on the target runner before enabling scheduled apply.
+`scripts/ci-utils/tests/installation/qualify.sh` builds the native archives and tests the installed commands on isolated Linux engines. Coverage includes both containerd and classic overlay2 stores, BuildKit cache policy, job coordination, protection of in-use resources and recovery after interruption. For coordinated jobs, qualify the complete job lifecycle on the target runner.
 
 ### Install maintenance scheduling
 
@@ -174,7 +193,7 @@ Recovery takes exclusive access and verifies the daemon and record. If an unreso
 
 ## Rollout and rollback
 
-Start with plan-only runs on a representative runner. Review ownership-label adoption, protected inventories, exact Engine/BuildKit/Buildx versions, filesystem mapping, and all participants' lifecycle coverage. Then perform a limited apply, compare protected resources and volumes before/after, and confirm that jobs do not overlap maintenance. Test cancellation/crash recovery. Enable weekly policy only after those checks, and tune cache targets and resource limits from observed job performance and daemon I/O.
+Start with plan-only runs on a representative runner. Review ownership-label adoption, protected inventories, exact Engine/BuildKit/Buildx versions, filesystem mapping, and whether workloads can tolerate the runner retention rules. Then perform a limited apply and compare protected resources and volumes before and after. For coordinated jobs, confirm that jobs do not overlap maintenance. Test cancellation/crash recovery. Enable weekly policy only after those checks, and tune cache targets and resource limits from observed job performance and daemon I/O.
 
 Fixtures do not qualify a production runner. Native AMD64/ARM64 build, smoke, vulnerability, SBOM/provenance, isolated real-daemon E2E, and representative-runner rollout evidence are release/deployment gates. Rootless, remapped, SELinux-specific, custom-builder, remote, and VM-host adapters remain separate qualification work.
 

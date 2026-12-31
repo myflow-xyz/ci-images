@@ -7,16 +7,7 @@ import pathlib
 from lib.maintenance.ci_docker_gate import GateError
 
 
-def measure(info, sources, run_id):
-    if (
-        not isinstance(sources, dict)
-        or set(sources) != {"docker", "containerd", "other"}
-        or not isinstance(sources["other"], list)
-        or len(sources["other"]) > 30
-    ):
-        raise GateError(
-            2, "explicit Docker, containerd, and other storage paths are required"
-        )
+def uses_containerd(info):
     status = info.get("DriverStatus")
     if not isinstance(status, list) or any(
         not isinstance(row, list)
@@ -31,7 +22,20 @@ def measure(info, sources, run_id):
     )
     if not containerd_store and info.get("Driver") != "overlay2":
         raise GateError(2, "storage layout requires separate qualification")
-    if containerd_store and sources["containerd"] is None:
+    return containerd_store
+
+
+def measure(info, sources, run_id):
+    if (
+        not isinstance(sources, dict)
+        or set(sources) != {"docker", "containerd", "other"}
+        or not isinstance(sources["other"], list)
+        or len(sources["other"]) > 30
+    ):
+        raise GateError(
+            2, "explicit Docker, containerd, and other storage paths are required"
+        )
+    if uses_containerd(info) and sources["containerd"] is None:
         raise GateError(
             2, "containerd image storage needs an explicit host backing path"
         )
