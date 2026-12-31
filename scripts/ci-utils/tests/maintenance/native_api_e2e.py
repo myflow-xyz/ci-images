@@ -103,6 +103,7 @@ class NativeAdmission(unittest.TestCase):
         policy = json.loads(self.policy.read_text())
         policy["pressure"] = {"reserve_bytes": 1}
         policy["image_scope"] = {"mode": "daemon-wide", "daemon_wide_approved": True}
+        policy["tagged_image_trigger"] = "scheduled"
         self.policy.write_text(json.dumps(policy))
         self.api.objects["images"][DANGLING]["RepoTags"] = ["ghcr.io/myflow-xyz/ci-go:latest"]
         obj = self.api.objects["containers"][CID]
@@ -128,12 +129,11 @@ class NativeAdmission(unittest.TestCase):
         preview = self.invoke("plan", "--profile", "runner")
         self.assertTrue(any(e.get("reason") == "stop-overdue" for e in preview))
         self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
-        images = set(self.api.objects["images"])
         self.invoke("apply", "--profile", "runner")
         mutations = [r for r in self.api.requests if r[0] != "GET"]
         self.assertEqual(mutations[:2], [terminate, ("DELETE", base + "?force=false&v=false")])
         self.assertNotIn(CID, self.api.objects["containers"])
-        self.assertEqual(images, set(self.api.objects["images"]))
+        self.assertEqual(set(self.api.objects["images"]), {DANGLING})
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
 
     def test_setup_refusal_releases_admission_without_worker_requests(self):
