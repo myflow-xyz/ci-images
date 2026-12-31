@@ -17,7 +17,7 @@ The bootstrap uses the runner's OS and CPU to select `linux_amd64`, `linux_arm64
 ## Debian service installation
 
 1. Install the tools system-wide with [the download command](../../../../README.md#daily-docker-cleanup-on-debian) or `sudo sh scripts/ci-utils/install.sh` from a trusted checkout. To pin a release, use `sudo sh ci-utils-install.sh X.Y.Z`. Offline assets apply only to this step.
-2. Run `sudo /usr/local/bin/ci-ops cleanup install` as a separate job. It creates missing default settings from the installed release and checks the host. Complete the [runner setup](../../../../docs/maintenance.md#debian-runner-setup) and repeat the command if it reports missing prerequisites or review items. It configures the timer, service and local socket without a checkout or network download. To require an exact version, add `--require-version X.Y.Z`.
+2. On a [dedicated Debian CI runner](../../../../docs/maintenance.md#debian-runner-setup), run `sudo /usr/local/bin/ci-ops cleanup install` as a separate job. It checks the host, generates missing settings and configures the timer, service and local socket. A standard runner needs no manual JSON edits, job wrapper, checkout or network download. To require an exact version, add `--require-version X.Y.Z`.
 
 The current bootstrap also accepts `sudo sh ci-utils-install.sh --daily-cleanup` for step 2. An optional version before `--daily-cleanup` must match the installed release. Older bootstrap scripts can perform a combined installation. Use the installed `ci-ops` command to keep both jobs separate.
 
@@ -33,7 +33,7 @@ The current bootstrap also accepts `sudo sh ci-utils-install.sh --daily-cleanup`
 
 Python 3.9 is both the source lower bound and the qualified minimum for this package. Linux qualification exercised Bash 5.0.3 with Python 3.9.23 and Bash 5.3.20 with Python 3.15.2. It also exercised rejection of Bash 4.4 and Python 3.8. The probe is a static Go binary. The release supplies the binary. The Python commands use the standard library.
 
-For the optional Debian service, follow the [runner setup](../../../../docs/maintenance.md#debian-runner-setup). The service requires systemd, an active local Docker daemon, an existing runner account and reviewed host settings. The installer checks access and refuses incomplete setup. It installs no prerequisites.
+The optional service requires systemd, an active local Docker daemon and the `ci-runner` account with its private group. The installer checks access and installs no prerequisites. Resolve any missing requirements and rerun the service command. The [runner policy](../../../../docs/maintenance.md#runner-policy) can force-stop disposable CI containers after 24 hours.
 
 CLI-only preflight runs before installation writes. It checks the Docker CLI and Buildx versions and can run with the daemon stopped. For example, `requires Docker Buildx (detected: missing or unusable with a clean Docker configuration)` means the plugin could not report its version without personal Docker settings. Install the system-wide Docker Buildx CLI plugin on Linux and repeat the installation command. The installed catalog and filesystem cache commands work offline. Image and Docker resource operations check the selected daemon when invoked.
 

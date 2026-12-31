@@ -75,14 +75,6 @@ class ServiceSettingsTests(unittest.TestCase):
         }
         return self.enterContext(patch.object(Engine, "preflight", return_value=info))
 
-    def review(self):
-        settings = json.loads(self.host.read_text())
-        settings.update(participants=["slot1"], admission_evidence="reviewed complete job and teardown")
-        self.host.write_text(json.dumps(settings))
-        policy = json.loads(self.policy.read_text())
-        policy["pressure"]["reserve_bytes"] = 1_000_000_000
-        self.policy.write_text(json.dumps(policy))
-
     def test_unsupported_host_is_rejected_before_writing(self):
         self.os_release.write_text("ID=other\nID_LIKE=debian\n")
         with self.assertRaisesRegex(SystemExit, "requires Debian"):
@@ -95,72 +87,76 @@ class ServiceSettingsTests(unittest.TestCase):
         metadata = path.stat()
         return metadata.st_ino, metadata.st_mode, metadata.st_mtime_ns, path.read_bytes()
 
-    def test_first_run_creates_reviewable_settings_even_when_docker_is_offline(self):
-        with self.assertRaises(SystemExit) as failed:
-            service.install(None)
-        for path in (self.host, self.policy):
-            self.assertTrue(path.is_file(), str(failed.exception))
-            service.trusted_path(path)
-        self.assertIn("REPLACE_WITH", json.loads(self.host.read_text())["admission_evidence"])
-        self.assertIsNone(json.loads(self.policy.read_text())["pressure"]["reserve_bytes"])
-        for field in ("Docker", "participants", "admission_evidence", "pressure.reserve_bytes", "expected_daemon_id"):
-            self.assertIn(field, str(failed.exception))
-        self.assertFalse((self.state / "gate").exists())
-        self.install_units.assert_not_called()
-
-    def test_detects_host_values_and_proceeds_only_after_review(self):
+    def test_first_install_needs_no_wrapper_configuration_and_is_repeatable(self):
         self.ready_host()
-        with self.assertRaisesRegex(SystemExit, "admission_evidence"):
-            service.install(None)
-        settings = json.loads(self.host.read_text())
-        self.assertEqual(settings["job_gid"], 2001)
-        self.assertEqual(settings["docker_cli"], str(self.binary))
-        self.assertEqual(
-            settings["storage"], {"docker": str(self.state), "containerd": None, "other": []}
-        )
-        self.assertEqual(json.loads(self.policy.read_text())["expected_daemon_id"], "fixture-id")
-        self.install_units.assert_not_called()
-        self.review()
-        before = [self.snapshot(path) for path in (self.host, self.policy)]
         with patch.object(service, "render_units"), patch.object(service, "check_worker") as worker:
             service.install(None)
-        worker.assert_called_once()
-        self.install_units.assert_called_once()
+            worker.assert_called_once()
+            self.install_units.assert_called_once()
+            before = [self.snapshot(path) for path in (self.host, self.policy)]
+            service.install(None)
         self.assertEqual(before, [self.snapshot(path) for path in (self.host, self.policy)])
+        settings, policy = service.load_settings(self.host)
+        self.assertNotIn("participants", settings)
+        self.assertNotIn("admission_evidence", settings)
+        self.assertEqual(settings["docker_cli"], str(self.binary))
+        self.assertEqual(settings["storage"]["docker"], str(self.state))
+        self.assertIsNone(settings["storage"]["containerd"])
+        self.assertIsNone(policy["pressure"]["reserve_bytes"])
+        self.assertEqual(policy["expected_daemon_id"], "fixture-id")
+        self.assertEqual(policy["image_scope"]["mode"], "runner")
+        self.assertEqual(policy["tagged_image_trigger"], "scheduled")
+        self.assertEqual(policy["tagged_image_min_age"], "24h")
+        self.assertEqual(policy["dangling_image_min_age"], "24h")
+        for path in (self.host, self.policy):
+            self.assertNotIn("REPLACE_WITH", path.read_text())
+
+    def test_retry_after_docker_start_never_requires_editing_drafts(self):
+        self.ready_host()
+        self.run.return_value.returncode = 1
+        with self.assertRaisesRegex(SystemExit, "Docker"):
+            service.install(None)
+        self.assertFalse(self.policy.exists())
+        self.assertFalse((self.state / "gate").exists())
+        self.install_units.assert_not_called()
+        self.run.return_value.returncode = 0
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
+            service.install(None)
+        self.install_units.assert_called_once()
 
     def test_each_missing_file_is_created_without_touching_its_peer(self):
         self.ready_host()
-        with self.assertRaises(SystemExit):
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
             service.install(None)
-        for missing, existing in ((self.policy, self.host), (self.host, self.policy)):
-            self.review()
-            existing.chmod(0o600)
-            before = self.snapshot(existing)
-            missing.unlink()
-            with self.assertRaises(SystemExit):
+            for missing, existing in ((self.policy, self.host), (self.host, self.policy)):
+                existing.chmod(0o600)
+                before = self.snapshot(existing)
+                missing.unlink()
                 service.install(None)
-            self.assertTrue(missing.is_file())
-            self.assertEqual(self.snapshot(existing), before)
-        self.install_units.assert_not_called()
+                self.assertTrue(missing.is_file())
+                self.assertEqual(self.snapshot(existing), before)
 
     def test_preserves_a_custom_policy_path_and_never_creates_it(self):
         self.ready_host()
-        with self.assertRaises(SystemExit):
-            service.install(None)
-        self.review()
-        custom = self.host.parent / "custom.json"
-        self.host.write_text(json.dumps({**json.loads(self.host.read_text()), "policy_path": str(custom)}))
-        self.policy.rename(custom)
         with patch.object(service, "render_units"), patch.object(service, "check_worker"):
             service.install(None)
+            custom = self.host.parent / "custom.json"
+            settings = json.loads(self.host.read_text())
+            settings.update(policy_path=str(custom), participants=["slot1"],
+                            admission_evidence="reviewed complete job and teardown")
+            self.host.write_text(json.dumps(settings))
+            self.policy.rename(custom)
+            before = [self.snapshot(path) for path in (self.host, custom)]
+            service.install(None)
+        self.assertEqual(before, [self.snapshot(path) for path in (self.host, custom)])
         self.assertFalse(self.policy.exists())
         custom.unlink()
         with self.assertRaisesRegex(SystemExit, "custom.json"):
             service.install(None)
         self.assertFalse(custom.exists())
-        self.install_units.assert_called_once()
 
     def test_untrusted_or_broken_settings_cannot_be_replaced(self):
+        self.ready_host()
         self.host.parent.mkdir()
         target = self.host.parent / "missing"
         self.host.symlink_to(target)
@@ -184,16 +180,16 @@ class ServiceSettingsTests(unittest.TestCase):
         self.ready_host().side_effect = Failure(2, "unsupported Docker API")
         with self.assertRaisesRegex(SystemExit, "unsupported Docker API"):
             service.install(None)
-        self.assertEqual(json.loads(self.policy.read_text())["expected_daemon_id"], "REPLACE_WITH_DAEMON_ID")
+        self.assertFalse(self.policy.exists())
         self.install_units.assert_not_called()
 
-    def test_containerd_storage_needs_review_and_changed_daemon_cannot_rebind_policy(self):
+    def test_containerd_is_detected_and_changed_daemon_cannot_rebind_policy(self):
         info = self.ready_host().return_value
         info.update(Driver="overlayfs", DriverStatus=[["driver-type", "io.containerd.snapshotter.v1"]])
-        with self.assertRaisesRegex(SystemExit, "storage"):
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
             service.install(None)
         self.assertEqual(json.loads(self.host.read_text())["storage"]["containerd"], "/var/lib/containerd")
-        self.review()
+        self.install_units.reset_mock()
         info["ID"] = "other-daemon"
         with self.assertRaisesRegex(SystemExit, "expected_daemon_id"):
             service.install(None)
@@ -209,21 +205,21 @@ class ServiceSettingsTests(unittest.TestCase):
             for _ in range(2):
                 with self.assertRaises(SystemExit) as failed:
                     service.install(None)
-                for item in ("ci-runner", "/usr/bin/systemctl", "docker_cli", "job_gid"):
+                for item in ("ci-runner", "/usr/bin/systemctl", "Docker CLI"):
                     self.assertIn(item, str(failed.exception))
         self.run.assert_not_called()
         self.install_units.assert_not_called()
 
-    def test_disabled_or_invalid_settings_cannot_enable_the_timer(self):
+    def test_invalid_settings_cannot_enable_the_timer(self):
         self.ready_host()
-        with self.assertRaises(SystemExit):
+        with patch.object(service, "render_units"), patch.object(service, "check_worker"):
             service.install(None)
-        self.review()
+        self.install_units.reset_mock()
         policy = json.loads(self.policy.read_text())
-        for reserve in (None, -1):
-            policy["pressure"]["reserve_bytes"] = reserve
-            self.policy.write_text(json.dumps(policy))
-            with self.assertRaisesRegex(SystemExit, "reserve"):
+        for changes, error in (({"pressure": {"reserve_bytes": -1}}, "reserve"),
+                               ({"cache": {"max_unused_age": "1h"}}, "24h")):
+            self.policy.write_text(json.dumps({**policy, **changes}))
+            with self.assertRaisesRegex(SystemExit, error):
                 service.install(None)
         self.install_units.assert_not_called()
 

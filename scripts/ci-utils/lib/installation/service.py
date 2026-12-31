@@ -24,6 +24,7 @@ from lib.maintenance.ci_docker_maintenance import (
 from lib.maintenance.ci_docker_storage import uses_containerd
 from lib.maintenance.engine import Engine, Failure
 from lib.maintenance.operations import TIMER
+from lib.maintenance.policy import validate_runner_policy
 
 PREFIX = Path("/usr/local")
 OS_RELEASE = Path("/etc/os-release")
@@ -39,14 +40,15 @@ ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LC_ALL": "C"}
 def check_settings(settings):
     if settings.get("gate_directory") != str(STATE / "gate"):
         raise ValueError(f"the packaged service requires {STATE / 'gate'}")
+    if "participants" not in settings:
+        return
     participants = settings.get("participants")
     if not isinstance(participants, list) or not participants or any(
         not isinstance(value, str) or "REPLACE_WITH" in value
         for value in [settings.get("admission_evidence"), *participants]
     ):
         raise ValueError(
-            f"{SETTINGS}: verify job_gid and storage, list all participants and set "
-            "admission_evidence after testing full job lifecycles including teardown"
+            f"{SETTINGS}: incomplete optional job wrapper settings"
         )
 
 
@@ -91,14 +93,14 @@ def write_settings(path, values):
         pending = Path(staging) / path.name
         pending.write_text(json.dumps(values, indent=2) + "\n")
         os.link(pending, path)
-    print(f"Created {path} for review.", flush=True)
+    print(f"Created {path}.", flush=True)
 
 
 def runner_groups(issues):
     groups = []
     try:
         account = pwd.getpwnam("ci-runner")
-        if account.pw_uid != 0 and grp.getgrnam("ci-runner").gr_gid == account.pw_gid:
+        if account.pw_uid != 0 and account.pw_gid != 0 and grp.getgrnam("ci-runner").gr_gid == account.pw_gid:
             groups = os.getgrouplist("ci-runner", account.pw_gid)
     except KeyError:
         pass
@@ -135,54 +137,11 @@ def docker_info(issues):
     return None
 
 
-def detect_host(settings, groups, info, issues):
-    with contextlib.suppress(KeyError):
-        group = grp.getgrnam("mfci").gr_gid
-        if group and group in groups:
-            settings["job_gid"] = group
-    binary = shutil.which("docker", path=ENV["PATH"])
-    if binary:
-        settings["docker_cli"] = str(trusted_path(Path(binary).resolve(strict=True)))
-    if info:
-        storage = settings["storage"]
-        root = info.get("DockerRootDir")
-        if isinstance(root, str) and Path(root).is_absolute():
-            storage["docker"] = root
-        else:
-            issues.append("Docker must report an absolute DockerRootDir")
-        try:
-            if not uses_containerd(info):
-                storage["containerd"] = None
-        except GateError as error:
-            issues.append(str(error))
-
-
-def ensure_settings(bundle, groups, info, issues):
-    host = Path(SETTINGS)
-    examples = bundle / "examples/maintenance"
-    if not os.path.lexists(host):
-        settings = trusted_json(examples / host.name)
-        detect_host(settings, groups, info, issues)
-        write_settings(host, settings)
-    settings = trusted_json(host)
-    if not isinstance(settings, dict) or not isinstance(settings.get("policy_path"), str):
-        raise GateError(2, f"{host} must specify policy_path")
-    policy_path = Path(settings["policy_path"])
-    if policy_path == host.with_name("cleanup.json") and not os.path.lexists(policy_path):
-        policy = trusted_json(examples / policy_path.name)
-        if info:
-            policy["expected_daemon_id"] = info["ID"]
-        write_settings(policy_path, policy)
-    policy = trusted_json(policy_path)
-    if not isinstance(policy, dict):
-        raise GateError(2, f"{policy_path} must be a JSON object")
-    return settings, policy
-
-
 def service_settings(bundle):
     if not {"ID=debian", 'ID="debian"'}.intersection(OS_RELEASE.read_text().splitlines()):
         raise ValueError("daily cleanup requires Debian")
-    for directory in (Path(SETTINGS).parent, STATE):
+    host = Path(SETTINGS)
+    for directory in (host.parent, STATE):
         trusted_path(directory.parent, directory=True)
         directory.mkdir(exist_ok=True)
         trusted_path(directory, directory=True)
@@ -191,33 +150,64 @@ def service_settings(bundle):
     check_service_tools(issues)
     groups = runner_groups(issues)
     info = docker_info(issues)
-    settings, policy = ensure_settings(bundle, groups, info, issues)
+    examples = bundle / "examples/maintenance"
+    new_host = not os.path.lexists(host)
+    settings = trusted_json(examples / host.name if new_host else host)
+    if not isinstance(settings, dict) or not isinstance(settings.get("policy_path"), str):
+        raise GateError(2, f"{host} must specify policy_path")
+    policy_path = Path(settings["policy_path"])
+    new_policy = policy_path == host.with_name("cleanup.json") and not os.path.lexists(policy_path)
+    policy = trusted_json(examples / policy_path.name if new_policy else policy_path)
+    if not isinstance(policy, dict):
+        raise GateError(2, f"{policy_path} must be a JSON object")
 
-    binary = settings.get("docker_cli")
-    if not isinstance(binary, str) or not os.access(binary, os.X_OK):
-        issues.append(f"{SETTINGS}: set docker_cli to the trusted Docker executable's absolute path")
-    group = settings.get("job_gid")
-    if type(group) is not int or group == 0 or group not in groups:
-        issues.append(f"{SETTINGS}: set job_gid to a reviewed group that includes ci-runner")
-    try:
-        check_settings(settings)
-    except ValueError as error:
-        issues.append(str(error))
-    policy_path = settings["policy_path"]
-    identity = policy.get("expected_daemon_id")
-    if not identity or identity == "REPLACE_WITH_DAEMON_ID":
-        issues.append(f"{policy_path}: set expected_daemon_id to the local Docker daemon ID")
-    elif info and identity != info["ID"]:
+    if new_host:
+        # An ordinary runner needs a group for the maintenance lock, not job admission.
+        del settings["participants"], settings["admission_evidence"]
+        if groups:
+            settings["job_gid"] = grp.getgrnam("ci-runner").gr_gid
+        binary = shutil.which("docker", path=ENV["PATH"])
+        if binary:
+            settings["docker_cli"] = str(trusted_path(Path(binary).resolve(strict=True)))
+        else:
+            issues.append("install the Docker CLI in the system PATH")
+        if info:
+            root = info.get("DockerRootDir")
+            if not isinstance(root, str) or not Path(root).is_absolute():
+                issues.append("Docker must report an absolute DockerRootDir")
+            settings["storage"]["docker"] = root
+            if not uses_containerd(info):
+                settings["storage"]["containerd"] = None
+    if groups and settings.get("job_gid") not in groups:
+        issues.append(f"{host}: job_gid must include ci-runner")
+    if settings.get("job_gid") == 0:
+        issues.append(f"{host}: job_gid cannot be the root group")
+    check_settings(settings)
+    if new_policy and info:
+        policy.update(
+            expected_daemon_id=info["ID"],
+            image_scope={"mode": "runner"},
+            tagged_image_trigger="scheduled",
+            tagged_image_min_age="24h",
+            dangling_image_min_age="24h",
+        )
+        del policy["cache"]["max_used_space"]
+    elif info and policy.get("expected_daemon_id") != info["ID"]:
         issues.append(f"{policy_path}: expected_daemon_id does not match the local Docker daemon")
-    pressure = policy.get("pressure", {})
-    if isinstance(pressure, dict) and pressure.get("reserve_bytes") is None:
-        issues.append(f"{policy_path}: set pressure.reserve_bytes for peak concurrent jobs plus a margin")
     if issues:
         raise ValueError(
             "prerequisites need attention\n- " + "\n- ".join(issues)
             + "\nResolve these items and rerun sudo /usr/local/bin/ci-ops cleanup install."
         )
-    return load_settings(SETTINGS)
+
+    # Do not persist placeholders on a failed discovery. A retry can detect the host again.
+    if new_policy:
+        write_settings(policy_path, policy)
+    if new_host:
+        write_settings(host, settings)
+    settings, policy = load_settings(SETTINGS)
+    validate_runner_policy(policy)
+    return settings, policy
 
 
 def prepare(bundle, settings, gate, staging):

@@ -81,13 +81,13 @@ curl -fsSL --proto '=https' --proto-redir '=https' \
   -o ci-utils-install.sh && sudo sh ci-utils-install.sh
 ```
 
-**2. Install the optional service.** After [preparing the runner](docs/maintenance.md#debian-runner-setup), run this as a separate administrator job on the same host. It uses the installed tools without downloading or upgrading them.
+**2. Install the optional service.** On a [dedicated Debian CI runner](docs/maintenance.md#debian-runner-setup), run this as a separate administrator job. The service can force-stop recognized disposable CI containers running longer than 24 hours.
 
 ```bash
 sudo /usr/local/bin/ci-ops cleanup install
 ```
 
-On first use, the command creates missing files in `/etc/ci-utils` and lists what needs review. Complete the [host and policy settings](docs/maintenance.md#debian-runner-setup) and repeat the command. It preserves existing files and leaves the timer unchanged if prerequisites fail.
+The command checks prerequisites and creates missing settings in `/etc/ci-utils` from the installed release. A standard runner needs no manual configuration or job wrapper. Existing settings are preserved. If a prerequisite is missing, fix it and rerun the command.
 
 After installation succeeds, run these checks as `ci-runner` without `sudo`. They leave Docker resources unchanged.
 
@@ -98,7 +98,7 @@ ci-ops cleanup logs --lines 20
 ci-ops cleanup plan
 ```
 
-To apply the same policy once, run `ci-ops cleanup run`. The timer checks daily at 03:00 US Pacific time with up to ten minutes of jitter. Images and volumes stay under manual control. [Operations and logs](scripts/ci-utils/docs/maintenance/ci-ops.md) · [Disable and recover](docs/maintenance.md#rollout-and-rollback)
+To apply the same policy once, run `ci-ops cleanup run`. The timer checks daily at 03:00 US Pacific time with up to ten minutes of jitter. The [runner policy](docs/maintenance.md#runner-policy) requires more than 24 hours of age for disposable containers, unused networks, unused images and build cache. It retains `ci-*`, `pki-e2e` and `pki-ci-e2e` images and all volumes. [Operations and logs](scripts/ci-utils/docs/maintenance/ci-ops.md) · [Disable and recover](docs/maintenance.md#rollout-and-rollback)
 
 ## Local image verification
 

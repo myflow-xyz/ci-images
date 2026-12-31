@@ -221,14 +221,15 @@ class Engine:
             )
         return result
 
-    def terminate(self, identifier, guard):
-        # Engine stop escalates to SIGKILL. Send only a catchable signal.
+    def terminate(self, identifier, guard, *, force=False):
+        # Separate requests let the worker recheck the run before escalating.
         if not self.verified or not OBJECT_ID.fullmatch(identifier):
             raise Failure(2, "termination requires a verified daemon and full ID")
         guard()
         self.remaining()
         self.mutation_started = True
-        return self._request("POST", f"{self.api}/containers/{identifier}/kill?signal=SIGTERM")
+        signal = "SIGKILL" if force else "SIGTERM"
+        return self._request("POST", f"{self.api}/containers/{identifier}/kill?signal={signal}")
 
     def remove(self, kind, identifier, guard):
         if kind not in ("containers", "networks", "images"):

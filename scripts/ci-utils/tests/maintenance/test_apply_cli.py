@@ -203,6 +203,79 @@ class ApplyCLITests(unittest.TestCase):
             self.assertIn(IID, api.objects["images"])
             self.assertNotIn(DANGLING, api.objects["images"])
 
+    def test_runner_never_prunes_recent_cache_to_reach_a_space_target(self):
+        with StatefulAPI() as api, CacheTools() as tools:
+            tools.state["capabilities"]["gc_space_filters"] = False
+            old = tools.state["records"][0]
+            recent = {**old, "ID": "recent", "LastUsedAt": dt.datetime.now().astimezone().isoformat()}
+            unknown = {**old, "ID": "unknown", "LastUsedAt": "0001-01-01T00:00:00Z"}
+            tools.state.update(records=[old, recent, unknown], after_age=[recent, unknown])
+            tools.save()
+            api.routes.update(tools.routes())
+            code, events, stderr = self.invoke(
+                api, {"cache": {"mode": "scheduled", "max_used_space": "1b"}},
+                profile="runner", environ={"PATH": str(tools.path)},
+            )
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(len(tools.prunes), 1)
+            filters = json.loads(tools.prunes[0]["filters"][0])
+            self.assertGreaterEqual(int(filters["until"][0].removesuffix("s")), 86400)
+            self.assertRegex("old", filters["id"][0])
+            self.assertNotRegex("recent", filters["id"][0])
+            self.assertNotRegex("unknown", filters["id"][0])
+            self.assertFalse(any(e["event"] == "cache_budget" for e in events))
+
+    def test_runner_rejects_shorter_ages_before_any_delete(self):
+        for field in ("container_min_age", "network_min_age", "tagged_image_min_age",
+                      "dangling_image_min_age", "cache"):
+            config = {field: {"max_unused_age": "23h"} if field == "cache" else "23h"}
+            with self.subTest(field=field), StatefulAPI() as api:
+                code, _, stderr = self.invoke(api, config, profile="runner")
+                self.assertEqual(code, 2, stderr)
+                self.assertIn("24h", stderr)
+                self.assertFalse(any(method != "GET" for method, _ in api.requests))
+
+    def test_runner_plan_and_apply_preserve_images_by_any_alias_or_reference(self):
+        from tests.maintenance.test_cleanup_cli import CleanupCLITests
+
+        objects = {
+            "containers": {CID: dict(container(), NetworkSettings={"Networks": {}})},
+            "networks": {},
+            "images": {IID: image(), DANGLING: dict(image(), Id=DANGLING, RepoTags=[])},
+        }
+        digest = "sha256:" + "b" * 64
+        objects["containers"][CID]["Config"]["Labels"] = {}
+        images = objects["images"]
+        ordinary = "sha256:" + "5" * 64
+        images[ordinary] = dict(image(), Id=ordinary)
+        recent = dt.datetime.now().astimezone().isoformat()
+        for index, changes in enumerate([
+            {"RepoTags": ["ci-local:dev"]},
+            {"RepoTags": ["ghcr.io/myflow-xyz/pki-e2e:stable"]},
+            {"RepoTags": ["mirror:5000/myflow-xyz/pki-ci-e2e:v1"]},
+            {"RepoDigests": ["mirror:5000/myflow-xyz/ci-go@" + digest]},
+            {"RepoTags": ["other:dev", "ghcr.io/myflow-xyz/ci-base:1"]},
+            {"Config": {"Labels": {"xyz.myflow.cleanup.protect": "true"}}},
+            {"Config": {"Labels": {"org.opencontainers.image.source": "https://github.com/myflow-xyz/ci-images"}}},
+            {"Created": recent},
+            {"Metadata": {"LastTagTime": recent}},
+            {"Created": "0001-01-01T00:00:00Z"},
+            {"Created": "unknown"},
+        ], 10):
+            identifier = f"sha256:{index:064x}"
+            images[identifier] = {**image(), "Id": identifier, **changes}
+        before = set(images)
+        with StatefulAPI(objects) as api:
+            preview, events = CleanupCLITests().invoke(api, "plan", "--profile", "runner")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            candidates = {e["id"] for e in events if e.get("kind") == "images" and e.get("outcome") == "candidate"}
+            self.assertEqual(candidates, {DANGLING, ordinary})
+            self.assertFalse(any(method != "GET" for method, _ in api.requests))
+            code, _, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(set(images), before - candidates)
+            self.assertIn(IID, images)
+
     def test_multitag_plan_apply_parity_without_reference_refresh(self):
         from tests.maintenance.test_cleanup_cli import CleanupCLITests
 

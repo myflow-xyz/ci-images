@@ -18,6 +18,8 @@ JSON Lines report policy, observations and decisions. The terminal `result` repo
 
 ## Cleanup policy
 
+The table covers the manual `daily` and `weekly` profiles. The packaged `runner` profile rejects any age below 24 hours and applies no build cache space target. Its generated image scope (`runner`) selects unused images only in that profile. It protects CI and PKI E2E images through all aliases. See the [runner policy](../../../../docs/maintenance.md#runner-policy) for forced shutdown and image protection rules.
+
 | Resource | Default selection |
 | --- | --- |
 | Containers | Explicitly owned, created or exited, creation age over `24h` |
@@ -29,7 +31,7 @@ JSON Lines report policy, observations and decisions. The terminal `result` repo
 
 Ownership requires `xyz.myflow.ci.ephemeral=true`. Protection uses `xyz.myflow.cleanup.protect=true` or configured IDs/references/repositories. Protection through any image alias protects the whole local image. For routine `ci-docker-cleanup`, an empty image allowlist selects no images and multi-tag image deletion is conservatively skipped. Container and image age use the creation timestamp.
 
-Cache modes are `scheduled`, `native`, and `off`. Only the selected local default builder with the `docker` driver is managed. Internal/frontend cache is excluded unless explicitly enabled. The budget stage can remove recent records. Its target is not a hard quota or a guaranteed physical-space saving. Native GC can continue independently in every mode.
+Cache modes are `scheduled`, `native`, and `off`. Only the selected local default builder with the `docker` driver is managed. Internal/frontend cache is excluded unless explicitly enabled. The budget stage in manual daily and weekly cleanup can remove recent records. Native GC can continue independently in every mode.
 
 Each stage sends its complete eligible ID selection to the Engine's BuildKit prune endpoint, so dependencies and eviction order remain under backend control. The form request is limited to 1 MiB. Larger selections fail before submission. Requests are not split or retried after uncertain completion.
 

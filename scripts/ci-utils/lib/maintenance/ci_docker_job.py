@@ -61,7 +61,7 @@ def read_receipt(path):
 
 
 def run(settings, policy, args, emit):
-    if args.participant not in settings["participants"]:
+    if args.participant not in settings.get("participants", ()):
         raise GateError(
             2, "job participant is not in the reviewed daemon-user inventory"
         )

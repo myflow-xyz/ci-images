@@ -119,6 +119,23 @@ class HostCLITests(unittest.TestCase):
         self.assertTrue(any(call[0] == "ci-buildkit-probe" for call in tools.calls()))
         self.assertFalse(gate.directory.exists())
 
+    def test_runner_can_check_plan_and_apply_without_job_admission_settings(self):
+        self.settings.pop("participants")
+        self.settings.pop("admission_evidence")
+        self.policy.update(image_scope={"mode": "runner"}, tagged_image_min_age="24h",
+                           dangling_image_min_age="24h")
+        self.save()
+        for command in ("check", "plan", "apply"):
+            result, events = self.invoke(command, "--profile", "runner", service=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(events[-1]["completion_known"])
+            if command != "apply":
+                self.assertFalse(any(method != "GET" for method, _ in self.api.requests))
+        self.assertEqual(len(self.api.objects["images"]), 1)
+        result, events = self.invoke("job", "--participant", "test-runner", "--", "/bin/true")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("participant", events[-1]["message"])
+
     def test_apply_releases_after_verified_terminal_result(self):
         result, events = self.invoke("apply", "--profile", "weekly")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

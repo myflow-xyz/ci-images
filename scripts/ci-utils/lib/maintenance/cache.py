@@ -16,11 +16,12 @@ from .policy import duration, space_bytes, timestamp
 
 
 class BuildCache:
-    def __init__(self, engine, policy, daemon_id, report, *, probe=None):
+    def __init__(self, engine, policy, daemon_id, report, *, probe=None, age_only=False):
         self.engine = engine
         self.policy = policy["cache"]
         self.daemon_id = daemon_id
         self.report = report
+        self.age_only = age_only
         self.probe = probe or pathlib.Path(__file__).with_name("ci-buildkit-probe")
         self.directory = None
         self.verified = False
@@ -131,6 +132,7 @@ class BuildCache:
             )
         if (
             self.policy["mode"] == "scheduled"
+            and not self.age_only
             and proof.get("gc_space_filters") is not True
         ):
             raise Failure(2, "backend does not advertise cache-space filter support")
@@ -246,8 +248,8 @@ class BuildCache:
                 self._eligible(item) and timestamp(item.get("LastUsedAt")) is None
                 for item in self.records
             ),
-            budget_target_bytes=space_bytes(self.policy["max_used_space"]),
-            budget_may_remove_recent_records=True,
+            budget_target_bytes=None if self.age_only else space_bytes(self.policy["max_used_space"]),
+            budget_may_remove_recent_records=not self.age_only,
             exact_native_candidates=False,
             exact_reclaimed_bytes=None,
         )
@@ -261,7 +263,7 @@ class BuildCache:
                 status="unknown",
                 target_met=None,
                 remaining_bytes=None,
-                target_bytes=space_bytes(self.policy["max_used_space"]),
+                target_bytes=None if self.age_only else space_bytes(self.policy["max_used_space"]),
                 reclaimed_bytes=None,
             )
             raise Failure(
@@ -303,6 +305,8 @@ class BuildCache:
             submitted_candidates=len(candidates),
             reclaimed_bytes=None,
         )
+        if self.age_only:
+            return
         before = self._apply_observation()
         started = time.monotonic()
         target = space_bytes(self.policy["max_used_space"])
