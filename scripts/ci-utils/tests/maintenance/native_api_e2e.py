@@ -155,7 +155,7 @@ class NativeAdmission(unittest.TestCase):
         self.assertEqual(set(self.api.objects["images"]), {DANGLING})
         self.assertIsNone(self.invoke("status")[0]["maintenance"])
 
-    def test_runner_preserves_an_image_mounted_by_an_unmanaged_container(self):
+    def test_runner_defers_removal_when_the_mount_tag_already_moved(self):
         policy = json.loads(self.policy.read_text())
         policy.update(image_scope={"mode": "runner"}, tagged_image_trigger="scheduled")
         self.policy.write_text(json.dumps(policy))
@@ -164,14 +164,23 @@ class NativeAdmission(unittest.TestCase):
         holder["State"] = {"Status": "running", "Running": True}
         source = "fixtures/data:stable"
         image = self.api.objects["images"][DANGLING]
-        image["RepoTags"] = [source]
-        self.api.routes[("GET", "/v1.48/images/fixtures%2Fdata%3Astable/json")] = (200, image)
+        image["RepoTags"] = ["fixtures/data:v1"]
+        replacement = self.api.objects["images"][holder["Image"]]
+        replacement["RepoTags"] = [source]
+        self.api.routes[("GET", "/v1.48/images/fixtures%2Fdata%3Astable/json")] = (200, replacement)
         holder["HostConfig"]["Mounts"] = [{"Type": "image", "Source": source, "Target": "/data"}]
-        for operation in ("plan", "apply"):
-            events = self.invoke(operation, "--profile", "runner")
-            self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "referenced" for e in events))
+        holder["Mounts"] = [{"Type": "image", "Name": source, "Source": "/merged"}]
+        plan = self.invoke("plan", "--profile", "runner")
+        applied = self.invoke("apply", "--profile", "runner")
+        self.assertIn(DANGLING, self.api.objects["images"])
+        for events in (plan, applied):
+            self.assertTrue(any(
+                e.get("id") == DANGLING and e.get("reason") == "indeterminate-image-mount"
+                for e in events
+            ))
         self.assertTrue(all(method == "GET" for method, _ in self.api.requests))
         del holder["HostConfig"]["Mounts"]
+        del holder["Mounts"]
         self.invoke("apply", "--profile", "runner")
         self.assertNotIn(DANGLING, self.api.objects["images"])
         self.assertIn(CID, self.api.objects["containers"])

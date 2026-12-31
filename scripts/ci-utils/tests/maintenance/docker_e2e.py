@@ -272,19 +272,21 @@ class DockerE2E(unittest.TestCase):
         self.assertTrue(self.exists("image", IMAGE))
 
     def test_image_mount_preserves_source_until_container_removal(self):
-        reference, identifier = self.build("mounted")
-        mount = f"type=image,source={reference},target=/data"
+        _, identifier = self.build("mounted")
+        _, unused = self.build("unused")
+        mount = f"type=image,source={identifier},target=/data"
         holder = docker(
             "run", "--detach", "--network=none", "--pull=never",
             "--mount", mount, IMAGE, "sleep", "120",
         )
-        self.policy["image_scope"] = {"ids": [identifier]}
+        self.policy["image_scope"] = {"ids": [identifier, unused]}
         self.save()
         time.sleep(2)
         try:
             plan = self.host("plan", "--profile", "weekly")
             applied = self.host("apply", "--profile", "weekly")
             self.assertTrue(self.exists("image", identifier))
+            self.assertFalse(self.exists("image", unused))
             for events in (plan, applied):
                 self.assertTrue(any(
                     e.get("id") == identifier and e.get("reason") == "referenced" for e in events
@@ -294,6 +296,35 @@ class DockerE2E(unittest.TestCase):
             docker("rm", "--force", holder)
         self.host("apply", "--profile", "weekly")
         self.assertFalse(self.exists("image", identifier))
+
+    def test_image_mount_tag_moved_before_first_inventory(self):
+        original, identifier = self.build("v1")
+        stable = original.rsplit(":", 1)[0] + ":stable"
+        docker("tag", original, stable)
+        holder = docker(
+            "run", "--detach", "--network=none", "--pull=never",
+            "--mount", f"type=image,source={stable},target=/data", IMAGE, "sleep", "120",
+        )
+        try:
+            checksum = docker("exec", holder, "/bin/busybox", "sha256sum", "/data/payload")
+            _, replacement = self.build("stable")
+            self.assertNotEqual(identifier, replacement)
+            self.assertEqual(docker("exec", holder, "/bin/busybox", "sha256sum", "/data/payload"), checksum)
+            self.policy["image_scope"] = {"ids": [identifier, replacement]}
+            self.save()
+            time.sleep(2)
+            plan = self.host("plan", "--profile", "weekly")
+            applied = self.host("apply", "--profile", "weekly")
+            self.assertEqual(docker("image", "inspect", original, "--format", "{{.Id}}"), identifier)
+            self.assertEqual(docker("image", "inspect", stable, "--format", "{{.Id}}"), replacement)
+            for events in (plan, applied):
+                deferred = {e["id"] for e in events if e.get("reason") == "indeterminate-image-mount"}
+                self.assertTrue({identifier, replacement}.issubset(deferred), deferred)
+        finally:
+            docker("rm", "--force", holder)
+        self.host("apply", "--profile", "weekly")
+        self.assertFalse(self.exists("image", identifier))
+        self.assertFalse(self.exists("image", replacement))
 
     def test_multitag_image_is_excluded_by_plan_and_apply(self):
         reference, identifier = self.build("multiple-tags")

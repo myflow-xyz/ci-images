@@ -299,8 +299,28 @@ class ApplyCLITests(unittest.TestCase):
             self.assertEqual(set(api.objects["images"]), {DANGLING})
             self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "referenced" for e in events))
 
+    def test_digest_mount_protects_only_its_resolved_image(self):
+        with StatefulAPI() as api:
+            holder = api.objects["containers"][CID]
+            holder["Config"]["Labels"] = {}
+            holder["Image"] = "sha256:" + "9" * 64
+            source = "fixtures/data@sha256:" + "a" * 64
+            holder["HostConfig"]["Mounts"] = [{"Type": "image", "Source": source}]
+            image = api.objects["images"][DANGLING]
+            image["RepoDigests"] = [source]
+            path = "/v1.48/images/" + urllib.parse.quote(source, safe="") + "/json"
+            api.routes[("GET", path)] = (200, image)
+            code, events, stderr = self.invoke(api, profile="runner")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(set(api.objects["images"]), {DANGLING})
+            self.assertTrue(any(e.get("id") == DANGLING and e.get("reason") == "referenced" for e in events))
+
     def test_unresolved_image_mount_defers_image_removal(self):
-        for mount in ({"Type": "image"}, {"Type": "image", "Source": "missing:tag"}):
+        for mount in (
+            {"Type": "image"},
+            {"Type": "image", "Source": "missing:tag"},
+            {"Type": "image", "Source": "missing@sha256:" + "a" * 64},
+        ):
             with self.subTest(mount=mount), StatefulAPI() as api:
                 holder = api.objects["containers"][CID]
                 holder["Config"]["Labels"] = {}

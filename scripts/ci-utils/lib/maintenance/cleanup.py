@@ -277,6 +277,10 @@ class Inventory:
             if IMAGE_ID.fullmatch(source):
                 image_ids.add(source)
                 continue
+            # A tag can move before the first inventory. Only resolve pinned digests.
+            name, _, digest = source.partition("@")
+            if not name or not IMAGE_ID.fullmatch(digest):
+                return None
             try:
                 image = self.engine.inspect("images", source)
             except APIError as error:
