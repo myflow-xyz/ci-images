@@ -10,11 +10,12 @@ Group=root
 SupplementaryGroups=REPLACE_WITH_JOB_GID
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 NoNewPrivileges=yes
-CapabilityBoundingSet=
+# Go creates read-only module trees under the UID used by each build.
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/var/lib/ci-utils
+ReadWritePaths=/var/lib/ci-utils -/opt/actions-runner/shared/cache/go/build -/opt/actions-runner/shared/cache/go/mod -/opt/actions-runner/shared/cache/pnpm/store
 RestrictAddressFamilies=AF_UNIX
 MemoryMax=768M
 TasksMax=128

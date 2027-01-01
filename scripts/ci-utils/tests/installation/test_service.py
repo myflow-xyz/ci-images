@@ -467,6 +467,16 @@ class ServiceTests(unittest.TestCase):
             unit = (service.UNITS / name).read_text()
             self.assertIn(str(self.release / "lib/maintenance/operations.py"), unit)
             self.assertIn("SupplementaryGroups=2001", unit)
+            worker = configparser.ConfigParser(interpolation=None)
+            worker.read_string(unit)
+            self.assertEqual(worker["Service"]["CapabilityBoundingSet"], "CAP_DAC_OVERRIDE")
+            self.assertEqual(worker["Service"]["ProtectSystem"], "strict")
+            self.assertEqual(worker["Service"]["ReadWritePaths"].split(), [
+                "/var/lib/ci-utils",
+                "-/opt/actions-runner/shared/cache/go/build",
+                "-/opt/actions-runner/shared/cache/go/mod",
+                "-/opt/actions-runner/shared/cache/pnpm/store",
+            ])
             self.assertNotIn("REPLACE_WITH", unit)
         with self.assertRaisesRegex(ValueError, "install"):
             service.configure()

@@ -136,6 +136,85 @@ class HostCLITests(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("participant", events[-1]["message"])
 
+    def test_runner_files_require_automatic_hooks_and_an_exclusive_lease(self):
+        tools = self.enterContext(CacheTools())
+        self.api.routes.update(tools.routes())
+        self.api.objects["containers"].clear()
+        self.settings["docker_cli"] = str(tools.path / "docker")
+        self.policy.update(cache={"mode": "scheduled"}, pressure={"reserve_bytes": 1})
+        gate = self.root / "shared-gate"
+        self.settings.update(gate_directory=str(gate), job_gid=2001)
+        self.save()
+        result, _ = self.invoke("init")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        bundle = self.launcher.parents[2]
+        shutil.copy2(tools.path / "ci-buildkit-probe", bundle / "lib/maintenance")
+        # Limit the installed test worker to the fixture's own cache tree.
+        paths = {"go-build": str(self.root / "go/build"), "pnpm-store": str(self.root / "pnpm/store"),
+                 "go-mod": str(self.root / "go/mod")}
+        with (bundle / "lib/caches/file_cache.py").open("a") as source:
+            source.write(f"\nDEFAULT_PATHS = {paths!r}\n")
+        # Model a standard installation with idle, verified hooks in the staged release.
+        with (bundle / "lib/maintenance/ci_docker_maintenance.py").open("a") as source:
+            source.write(f"\nRUNNER_GATE = pathlib.Path({str(gate)!r})\n")
+        with (bundle / "lib/maintenance/ci_docker_hooks.py").open("a") as source:
+            source.write(f"\nJOBS = Path({str(self.root)!r})\ndef _blocked(fd): return None\n")
+        self.api.routes[("GET", "/v1.48/containers/json")] = (200, [])
+        entry = self.root / "go/build/ff" / ("f" * 64 + "-a")
+        entry.parent.mkdir(parents=True)
+        entry.write_bytes(b"cached")
+        os.utime(entry, (1, 1))
+        module = self.root / "go/mod/module.go"
+        module.parent.mkdir()
+        with module.open("wb") as data:
+            data.truncate(10_000_000_001)
+        result, events = self.invoke("plan", "--profile", "runner", service=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        plan = next(e for e in events if e.get("kind") == "go-build" and e.get("event") == "cache_plan")
+        self.assertEqual(plan["age_candidates"], 1)
+        self.assertTrue(entry.exists())
+        with Gate(gate).job() as active:
+            result, _ = self.invoke("apply", "--profile", "runner", "--wait", "1s", service=True)
+            self.assertEqual(result.returncode, 4, result.stdout)
+            self.assertTrue(entry.exists())
+            active.complete()
+        # Docker admission alone cannot exclude host-side cache users.
+        with mock.patch.dict(os.environ, CI_UTILS_JOB_ADMISSION="auto"):
+            result, events = self.invoke("apply", "--profile", "runner", service=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(entry.exists())
+        self.assertTrue(module.exists())
+        self.assertEqual(plan["reason"], "uncoordinated-jobs")
+        self.assertTrue(any(e.get("reason") == "uncoordinated-jobs" for e in events))
+        self.assertTrue(tools.prunes)
+        self.settings.pop("participants")
+        self.settings.pop("admission_evidence")
+        self.settings["gate_directory"] = str(self.root / "gate")
+        self.save()
+        with mock.patch.dict(os.environ, CI_UTILS_JOB_ADMISSION="auto"):
+            result, events = self.invoke("apply", "--profile", "runner", service=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(any(e.get("reason") == "uncoordinated-jobs" for e in events))
+        self.assertTrue(entry.exists())
+        self.settings["gate_directory"] = str(gate)
+        self.save()
+        # The service can use the runner group, but cannot override directory permissions.
+        os.chown(entry.parent, 1001, 2001)
+        entry.parent.chmod(0o755)
+        result, events = self.invoke("apply", "--profile", "runner", service=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(any(e.get("reason") == "cache-access" for e in events))
+        self.assertTrue(entry.exists())
+        self.assertFalse(module.exists())
+        self.assertEqual(entry.parent.stat().st_mode & 0o777, 0o755)
+        entry.parent.chmod(0o775)
+        result, events = self.invoke("apply", "--profile", "runner", service=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(entry.exists())
+        parent = entry.parent.stat()
+        self.assertEqual((parent.st_uid, parent.st_gid, parent.st_mode & 0o777), (1001, 2001, 0o775))
+        self.assertTrue(any(e.get("counts", {}).get("go-build.removed") == 1 for e in events))
+
     def test_apply_releases_after_verified_terminal_result(self):
         result, events = self.invoke("apply", "--profile", "weekly")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
