@@ -20,6 +20,7 @@ expected_bash=${EXPECTED_BASH_VERSION:?EXPECTED_BASH_VERSION is not set}
 : "${EXPECTED_GIT_LFS_X_NET_VERSION:?EXPECTED_GIT_LFS_X_NET_VERSION is not set}"
 : "${EXPECTED_OSV_SCANNER_OTEL_TRACE_VERSION:?EXPECTED_OSV_SCANNER_OTEL_TRACE_VERSION is not set}"
 : "${EXPECTED_OSV_SCANNER_X_NET_VERSION:?EXPECTED_OSV_SCANNER_X_NET_VERSION is not set}"
+: "${EXPECTED_OTEL_EXPORTERS_VERSION:?EXPECTED_OTEL_EXPORTERS_VERSION is not set}"
 : "${EXPECTED_TRIVY_OTEL_SDK_VERSION:?EXPECTED_TRIVY_OTEL_SDK_VERSION is not set}"
 : "${EXPECTED_TRIVY_X_NET_VERSION:?EXPECTED_TRIVY_X_NET_VERSION is not set}"
 : "${EXPECTED_GITLEAKS_COMPRESS_VERSION:?EXPECTED_GITLEAKS_COMPRESS_VERSION is not set}"
@@ -282,6 +283,18 @@ assert_dependency_version() {
 	grep --binary-files=text --fixed-strings \
 		$'dep\t'"${module}"$'\t'"${version}"$'\t' "$binary" >/dev/null
 }
+
+otlp=go.opentelemetry.io/otel/exporters/otlp
+for binary in "$(command -v docker)" "$(command -v trivy)" \
+	/usr/local/lib/docker/cli-plugins/docker-{buildx,compose}; do
+	assert_dependency_version "$binary" "$otlp/otlpmetric/otlpmetricgrpc" "$EXPECTED_OTEL_EXPORTERS_VERSION"
+	assert_dependency_version "$binary" "$otlp/otlptrace" "$EXPECTED_OTEL_EXPORTERS_VERSION"
+	assert_dependency_version "$binary" "$otlp/otlptrace/otlptracegrpc" "$EXPECTED_OTEL_EXPORTERS_VERSION"
+done
+for binary in /usr/local/lib/docker/cli-plugins/docker-{buildx,compose}; do
+	assert_dependency_version "$binary" "$otlp/otlpmetric/otlpmetrichttp" "$EXPECTED_OTEL_EXPORTERS_VERSION"
+	assert_dependency_version "$binary" "$otlp/otlptrace/otlptracehttp" "$EXPECTED_OTEL_EXPORTERS_VERSION"
+done
 
 assert_dependency_version \
 	/usr/local/lib/docker/cli-plugins/docker-buildx \

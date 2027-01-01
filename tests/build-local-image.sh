@@ -94,6 +94,7 @@ build_base() {
 		--build-arg \
 		"BASH_SHA256=$(json '.tools.base.bash.asset.sha256')" \
 		--build-arg "DOCKER_VERSION=$(json '.tools.base.docker.version')" \
+		--build-arg "OTEL_EXPORTERS_VERSION=$(json '.build_dependencies.otel_exporters.version')" \
 		--build-arg "DOCKER_COMMIT=$(json '.tools.base.docker.commit')" \
 		--build-arg \
 		"DOCKER_X_NET_VERSION=$(json '.tools.base.docker.dependency_overrides["golang.org/x/net"]')" \

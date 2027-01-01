@@ -302,6 +302,7 @@ for target in "${names[@]/%/-amd64}" "${names[@]/%/-arm64}"; do
 			"BUILDX_X_NET_VERSION=$(jq -r '.tools.base.buildx.dependency_overrides["golang.org/x/net"]' "$manifest")" \
 			"COMPOSE_OTEL_SDK_VERSION=$(jq -r '.tools.base.compose.dependency_overrides["go.opentelemetry.io/otel/sdk"]' "$manifest")" \
 			"COMPOSE_X_NET_VERSION=$(jq -r '.tools.base.compose.dependency_overrides["golang.org/x/net"]' "$manifest")" \
+			"OTEL_EXPORTERS_VERSION=$(jq -r '.build_dependencies.otel_exporters.version' "$manifest")" \
 			"EXPAT_ASSET_URL_AMD64=$(jq -r '.tools.base.libexpat.assets.amd64.url' "$manifest")" \
 			"EXPAT_ASSET_URL_ARM64=$(jq -r '.tools.base.libexpat.assets.arm64.url' "$manifest")" \
 			"EXPAT_SHA256_AMD64=$(jq -r '.tools.base.libexpat.assets.amd64.sha256' "$manifest")" \
