@@ -144,6 +144,29 @@ class RunnerCacheTests(unittest.TestCase):
             self.assertTrue(other.exists())
             self.assertEqual(self.report.counts["go-mod.reset"], 1)
 
+    def test_interrupted_reset_never_exposes_a_partial_module(self):
+        module = self.mod / "example.org/lib@v1.0.0"
+        self.entry(module / "init.go")
+        self.entry(module / "lib.go")
+        self.inventory.policy["pressure"]["reserve_bytes"] = 1_000_000
+        unlink = os.unlink
+
+        def interrupt(*args, **kwargs):
+            unlink(*args, **kwargs)
+            raise OSError("interrupted after one file")
+
+        with patch.object(os, "unlink", side_effect=interrupt), self.assertRaises(Failure) as failed:
+            self.prune()
+        self.assertEqual(failed.exception.code, 5)
+        self.assertFalse(module.exists())
+        pending, = self.mod.iterdir()
+        self.assertEqual(pending.stat().st_mode & 0o077, 0)
+
+        # A new download can use the original path before the next eligible reset.
+        self.entry(module / "lib.go")
+        self.prune()
+        self.assertFalse(list(self.mod.iterdir()))
+
     def test_unsafe_module_tree_or_failed_accounting_prevents_reset(self):
         data = self.entry(self.mod / "cache/download/x")
         outside = self.entry(self.root / "other")

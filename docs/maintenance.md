@@ -87,6 +87,8 @@ The daily timer and `ci-ops cleanup run` share the maintenance lock. With `cache
 
 **Module resets include recent downloads.** File modification times cannot identify unused versions. Subsequent builds may need network access and credentials to download dependencies again. The size threshold applies at each guarded check. A busy runner can exceed it. The packaged root services retain `CAP_DAC_OVERRIDE` so that they can remove read-only module trees owned by build users. They keep `ProtectSystem=strict` with write access to the three cache paths and ci-utils state.
 
+Before deleting files, the runner moves each top-level entry into a private directory under `go/mod`. If a reset stops, Go sees intact modules or cache misses. The next eligible reset removes any staged files that remain.
+
 Use automatic cleanup only on dedicated hosts where all cache access goes through the managed GitHub Actions runners, including containerized jobs. A manual [job wrapper](#admit-a-complete-job-lifecycle) can leave host cache users outside the gate. On these hosts, the worker continues Docker cleanup and skips shared file eviction with `uncoordinated-jobs`.
 
 Without a wrapper, the installer matches `/opt/actions-runner/workspace/*/.service` to systemd units running as `ci-runner`. It adds a `ci-utils.conf` drop-in for the [GitHub job hooks](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/run-scripts). It leaves workflow files and runner installations unchanged. Installation and cleanup check both job hooks in systemd and in each runner's `.env`. A conflict or incomplete discovery prevents automatic hook setup and file eviction.

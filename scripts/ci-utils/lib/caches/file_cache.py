@@ -10,6 +10,7 @@ import re
 import signal
 import stat
 import sys
+import uuid
 
 from lib.maintenance.ci_docker_hooks import cache_window
 from lib.maintenance.cleanup import Parser, Report
@@ -87,10 +88,12 @@ def reject_nested_mounts(path):
                 raise InvalidPolicy(f"nested mount inside cache: {mount}")
 
 
-def walk_cache(fd, path, device, *, remove=False):
+def walk_cache(fd, path, device, *, remove=False, entries=None):
     """Count or remove entries relative to open directories; keep the root."""
     counts = {"files": 0, "directories": 0, "symlinks": 0, "logical_bytes": 0}
-    for name in os.listdir(fd):
+    if entries is None:
+        entries = os.listdir(fd)
+    for name in entries:
         info = os.stat(name, dir_fd=fd, follow_symlinks=False)
         child_path = path / name
         if info.st_dev != device:
@@ -315,7 +318,20 @@ def _modules(inventory, guard, path, fd, info, blocked):
     _require_writable(fd)
     inventory.engine.mutation_started = True
     try:
-        removed = walk_cache(fd, path, info.st_dev, remove=True)
+        # Detach whole entries before unlinking files. A later reset also picks
+        # up any private directory left by an interrupted cleanup.
+        entries = os.listdir(fd)
+        staging = ".ci-utils-reset-" + uuid.uuid4().hex
+        os.mkdir(staging, 0o700, dir_fd=fd)
+        staged = os.open(staging, DIRECTORY_FLAGS, dir_fd=fd)
+        try:
+            for name in entries:
+                os.rename(name, name, src_dir_fd=fd, dst_dir_fd=staged)
+            # Use exactly the names moved, even if the open directory still lists its old contents.
+            removed = walk_cache(staged, path / staging, info.st_dev, remove=True, entries=entries)
+        finally:
+            os.close(staged)
+        os.rmdir(staging, dir_fd=fd)
         check_root(path, info)
         if os.listdir(fd):
             raise InvalidPolicy("module cache changed during reset")
