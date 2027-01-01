@@ -25,6 +25,11 @@ def load(path):
         return json.loads(data)
 
 
+def under_pressure(settings, total, used, available, threshold="used_percent"):
+    reserve = settings["reserve_bytes"]
+    return used * 100 >= settings[threshold] * total or (reserve is not None and available < reserve)
+
+
 def evaluate(observation, policy, daemon_id, run_id, now):
     def unknown(reason):
         return {
@@ -95,12 +100,8 @@ def evaluate(observation, policy, daemon_id, run_id, now):
             or used + available > total
         ):
             return unknown("invalid-filesystem-accounting")
-        below_reserve = (
-            settings["reserve_bytes"] is not None
-            and available < settings["reserve_bytes"]
-        )
-        pressured |= used * 100 >= settings["used_percent"] * total or below_reserve
-        critical |= used * 100 >= settings["critical_percent"] * total or below_reserve
+        pressured |= under_pressure(settings, total, used, available)
+        critical |= under_pressure(settings, total, used, available, "critical_percent")
     if "docker" not in roles:
         return unknown("missing-docker-storage-source")
     return {

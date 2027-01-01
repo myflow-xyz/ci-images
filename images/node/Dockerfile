@@ -187,6 +187,9 @@ RUN --mount=from=node-runtime,source=/usr/local/lib/node_modules/npm,target=/usr
     mv \
       /var/tmp/npm-runtime/node_modules/tar \
       /var/tmp/npm-package/node_modules/tar; \
+    pnpm_modules="/opt/ci-tools/pnpm/${PNPM_VERSION}/dist/node_modules"; \
+    rm -r "${pnpm_modules}/tar"; \
+    cp -R /var/tmp/npm-package/node_modules/tar "${pnpm_modules}/tar"; \
     mv \
       /var/tmp/npm-runtime/node_modules/undici \
       /var/tmp/npm-package/node_modules/undici; \

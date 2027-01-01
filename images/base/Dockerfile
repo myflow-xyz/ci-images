@@ -244,6 +244,7 @@ ARG OSV_SCANNER_X_NET_VERSION
 ARG OSV_SCANNER_MODERNC_LIBC_VERSION
 ARG OSV_SCANNER_MODERNC_SQLITE_VERSION
 ARG OSV_SCANNER_OTEL_TRACE_VERSION
+ARG OTEL_EXPORTERS_VERSION
 ARG RIPGREP_ASSET_URL_AMD64
 ARG RIPGREP_ASSET_URL_ARM64
 ARG RIPGREP_SHA256_AMD64
@@ -432,6 +433,7 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
       GOMODCACHE=/var/cache/go/mod \
       GOPATH=/var/lib/go \
       GOTOOLCHAIN=local; \
+    otlp=go.opentelemetry.io/otel/exporters/otlp; \
     build_tool \
       actionlint \
       github.com/rhysd/actionlint/cmd/actionlint \
@@ -443,6 +445,8 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
       ./cmd/docker \
       "v${DOCKER_VERSION}+incompatible" \
       "github.com/go-jose/go-jose/v4@${DOCKER_GO_JOSE_VERSION}" \
+      "${otlp}/otlpmetric/otlpmetricgrpc@${OTEL_EXPORTERS_VERSION}" \
+      "${otlp}/otlptrace/otlptracegrpc@${OTEL_EXPORTERS_VERSION}" \
       "golang.org/x/net@${DOCKER_X_NET_VERSION}"; \
     mv "/out/docker/${DOCKER_VERSION}+incompatible" "/out/docker/${DOCKER_VERSION}"; \
     build_tool \
@@ -451,6 +455,10 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
       "v${COMPOSE_VERSION}" \
       "golang.org/x/net@${COMPOSE_X_NET_VERSION}" \
       "go.opentelemetry.io/otel/sdk@${COMPOSE_OTEL_SDK_VERSION}" \
+      "${otlp}/otlpmetric/otlpmetricgrpc@${OTEL_EXPORTERS_VERSION}" \
+      "${otlp}/otlpmetric/otlpmetrichttp@${OTEL_EXPORTERS_VERSION}" \
+      "${otlp}/otlptrace/otlptracegrpc@${OTEL_EXPORTERS_VERSION}" \
+      "${otlp}/otlptrace/otlptracehttp@${OTEL_EXPORTERS_VERSION}" \
       "github.com/containerd/containerd/v2@${COMPOSE_CONTAINERD_VERSION}" \
       "github.com/klauspost/compress@${COMPOSE_COMPRESS_VERSION}"; \
     build_tool \
@@ -493,6 +501,8 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
       "modernc.org/libc@${TRIVY_MODERNC_LIBC_VERSION}" \
       "golang.org/x/net@${TRIVY_X_NET_VERSION}" \
       "go.opentelemetry.io/otel/sdk@${TRIVY_OTEL_SDK_VERSION}" \
+      "${otlp}/otlpmetric/otlpmetricgrpc@${OTEL_EXPORTERS_VERSION}" \
+      "${otlp}/otlptrace/otlptracegrpc@${OTEL_EXPORTERS_VERSION}" \
       "github.com/klauspost/compress@${TRIVY_COMPRESS_VERSION}"; \
     build_tool \
       yq \
@@ -618,9 +628,14 @@ RUN --mount=type=cache,target=/var/cache/go/mod,sharing=locked \
     cp -R "${GOMODCACHE}/github.com/docker/buildx@v${BUILDX_VERSION}/." "${build_directory}/"; \
     chmod -R u+w "${build_directory}"; \
     cd "${build_directory}"; \
+    otlp=go.opentelemetry.io/otel/exporters/otlp; \
     /usr/local/go/bin/go get \
       "github.com/containerd/containerd/v2@${BUILDX_CONTAINERD_VERSION}" \
       "github.com/moby/go-archive@${BUILDX_GO_ARCHIVE_VERSION}" \
+      "${otlp}/otlpmetric/otlpmetricgrpc@${OTEL_EXPORTERS_VERSION}" \
+      "${otlp}/otlpmetric/otlpmetrichttp@${OTEL_EXPORTERS_VERSION}" \
+      "${otlp}/otlptrace/otlptracegrpc@${OTEL_EXPORTERS_VERSION}" \
+      "${otlp}/otlptrace/otlptracehttp@${OTEL_EXPORTERS_VERSION}" \
       "golang.org/x/net@${BUILDX_X_NET_VERSION}"; \
     CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH}" \
       /usr/local/go/bin/go build -buildvcs=false -trimpath -mod=mod \

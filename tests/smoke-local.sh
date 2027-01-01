@@ -40,6 +40,7 @@ if [[ $target == all || $target == base ]]; then
 		--env "EXPECTED_CI_UID=$(json '.ci_user.uid')" \
 		--env "EXPECTED_CI_GID=$(json '.ci_user.gid')" \
 		--env "EXPECTED_TOOLCHAIN_GO_VERSION=$(json '.tools.go.runtime')" \
+		--env "EXPECTED_OTEL_EXPORTERS_VERSION=$(json '.build_dependencies.otel_exporters.version')" \
 		--env \
 		"EXPECTED_BUILDX_CONTAINERD_VERSION=$(json '.tools.base.buildx.dependency_overrides["github.com/containerd/containerd/v2"]')" \
 		--env \

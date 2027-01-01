@@ -816,6 +816,13 @@ def main(argv=None):
                 cache=cache.observe(),
                 reclaimed_bytes=None,
             )
+            if args.profile == "runner" and args.operation in ("plan", "apply"):
+                from lib.caches.file_cache import prune_runner
+
+                prune_runner(
+                    inventory, guard if args.operation == "apply" else None,
+                    os.environ.get("CI_UTILS_JOB_ADMISSION", "none"),
+                )
             if args.operation == "plan":
                 plan(inventory, now, args.profile, report)
                 cache.plan(now)
