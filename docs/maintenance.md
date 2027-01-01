@@ -36,7 +36,8 @@ When migrating from a combined installation, [stop dispatch and drain active req
 
    The installer checks the gate and tests the worker with staged defaults before publishing them under the maintenance lock. It checks runner access before enabling the timer. If activation fails, rollback removes the generated defaults. Existing settings, gate records and unit states are preserved. The installer never replaces a custom policy or changes the CLI. Resolve reported prerequisites and rerun the same command after failure.
 
-3. As `ci-runner`, check `ci-ops cleanup schedule`, `ci-ops cleanup status` and `ci-ops cleanup plan`. Use [ci-ops](../scripts/ci-utils/docs/maintenance/ci-ops.md) for logs and immediate execution. No administrator prompt is needed.
+3. If the installer added [runner hooks](#shared-runner-caches), restart each runner service after its jobs have drained. The installer never interrupts a running job.
+4. As `ci-runner`, check `ci-ops cleanup schedule`, `ci-ops cleanup status` and `ci-ops cleanup plan`. Use [ci-ops](../scripts/ci-utils/docs/maintenance/ci-ops.md) for logs and immediate execution. No administrator prompt is needed.
 
 The packaged timer runs at 03:00 US Pacific time (`America/Los_Angeles`) with up to ten minutes of jitter. It follows daylight saving changes independently of the host timezone. A missed run can start when the timer next activates. Installation does not submit a cleanup. The timer leaves the weekly schedule alone.
 
@@ -55,6 +56,7 @@ The timer, `ci-ops cleanup plan` and `ci-ops cleanup run` use the same `runner` 
 | Networks | Remove owned local networks created over 24 hours ago only when they have no attachments or container references. |
 | Images | Remove unreferenced tagged and dangling images created over 24 hours ago. Docker's zero tag time means unset. A recent or malformed tag time prevents removal. Creation time can predate a local pull. |
 | Build cache | Prune only eligible unused records whose last use is known and older than 24 hours on the default builder. The service applies no space budget. Docker's own garbage collection runs independently. |
+| Shared runner caches | [Expire Go build and pnpm entries](#shared-runner-caches) by modification time. Reset Go modules only under disk pressure or above 10 GB. |
 | Volumes | Preserve all volumes. |
 
 Runner image cleanup protects `ci-*`, `pki-e2e` and `pki-ci-e2e` repository names across registries. A matching tag or digest protects the entire image. The worker also keeps images with the MyFlow CI source label, multi-tag images, images referenced by any container and explicitly protected resources.
@@ -72,6 +74,29 @@ If the worker observes a new image ID or a change to an image's tags or digests 
 Set `xyz.myflow.cleanup.protect=true` to keep a resource. The worker skips ambiguous, conflicting, paused, restart-managed and builder containers. It skips automatic removal with volume mounts. A changed run or lost lock prevents escalation. The worker reports survivors and incomplete runs as failures.
 
 An exclusive maintenance lock serializes cleanup and defers to registered jobs or unresolved operations. Unwrapped jobs have no record in the lock. The worker rechecks resources immediately before acting. It cannot see a future operation that will use an idle network, image or cache record. Use the optional wrapper if jobs depend on that guarantee.
+
+### Shared runner caches
+
+The daily timer and `ci-ops cleanup run` share the maintenance lock. With `cache.mode` set to `scheduled`, both inspect only these directories below `/opt/actions-runner/shared/cache`. The age cutoff for build and package files is `cache.max_unused_age`, by default 24 hours. Entries at the cutoff stay in place.
+
+| Directory | Policy |
+| --- | --- |
+| `go/build` | Expire Go action and data files by mtime. Use the mtime of a cached executable's `-d` directory and remove that entry as a unit. Preserve shard directories and metadata. |
+| `pnpm/store` | Expire v3, v10 and v11 content files by mtime only when they have no other hard links. Preserve indexes and metadata. The timestamp may predate the most recent install. |
+| `go/mod` | Reset the whole cache if logical file size exceeds 10,000,000,000 bytes or its filesystem reaches `pressure.used_percent` (default 80%) or falls below a configured free-space reserve. Keep the root directory. |
+
+**Module resets include recent downloads.** File modification times cannot identify unused versions. Subsequent builds may need network access and credentials to download dependencies again. The size threshold applies at each guarded check. A busy runner can exceed it. The packaged root services retain `CAP_DAC_OVERRIDE` so that they can remove read-only module trees owned by build users. They keep `ProtectSystem=strict` with write access to the three cache paths and ci-utils state.
+
+Use automatic cleanup only on dedicated hosts where all cache access goes through the managed GitHub Actions runners, including containerized jobs. With no manual [job wrapper](#admit-a-complete-job-lifecycle) configured, the installer matches `/opt/actions-runner/workspace/*/.service` to systemd units running as `ci-runner`. It adds a `ci-utils.conf` drop-in for the [GitHub job hooks](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/run-scripts). It leaves workflow files and runner installations unchanged. Conflicting service hooks or incomplete discovery disable automatic setup.
+
+After draining jobs, restart each affected service once. Use `systemctl list-units 'actions.runner.*.service'` to identify the units, then run `sudo systemctl restart "$RUNNER_UNIT"` for each verified unit name. Each live service must finish one job to confirm both hooks after each restart. New job starts wait during file eviction. The worker also checks for active jobs, unfinished teardown, extra listeners and containers. Manual `ci-go-cleanup` and `ci-pnpm-cleanup` remain offline full resets.
+
+As `ci-runner`, use `ci-ops cleanup plan` for a preview and `ci-ops cleanup logs --lines 200` after the next run. Look for `cache_plan` and `cache_stage` with `expiry` or `reset`. A manual `run` also applies Docker cleanup.
+
+- `hooks-pending` means a service has not completed a hooked job. Check service restarts and job history.
+- `uncoordinated-jobs` means runner coverage could not be established. Verify the service names, account, hook settings and active listeners. Repeat installation after adding or removing runners.
+- `runner-busy` or `container-activity` defers file eviction. A missing completion leaves an active marker in `/var/lib/ci-utils/runner-jobs`. Before removing a stale marker, stop job dispatch, drain all workers, verify container teardown and confirm that the recorded job has ended. Resolve any hook errors before resuming jobs.
+- `cache-busy`, `cache-unavailable` and `cache-access` identify locked, missing, unsafe or inaccessible directories.
 
 ### Verify a disposable Debian host
 

@@ -10,6 +10,8 @@ Installation runs locally and requires root. It generates missing `/etc/ci-utils
 
 The [runner policy](../../../../docs/maintenance.md#runner-policy) requires a strict age over 24 hours, including cache last use. An overdue disposable CI container can receive SIGKILL ten seconds after SIGTERM. Unwrapped jobs can overlap cleanup. Unused images are eligible except for protected images, including `ci-*`, `pki-e2e` and `pki-ci-e2e`. Volumes are preserved.
 
+For [shared runner caches](../../../../docs/maintenance.md#shared-runner-caches), `plan` previews Go build and pnpm expiry and the separate Go module reset decision. Standard runner services use automatic job hooks. Restart drained runners after first installation and let each complete a job. Check for `hooks-pending`, `runner-busy` or `uncoordinated-jobs` if files are skipped.
+
 The socket accepts only the operations below. Run them as `ci-runner` without elevation after the service is installed. Use `ci-ops cleanup --help` offline.
 
 | Command | Result |

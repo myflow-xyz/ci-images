@@ -1,4 +1,4 @@
-"""Explicit, offline resets of Go and pnpm cache directories."""
+"""Offline cache resets and selective expiry during guarded runner maintenance."""
 
 import argparse
 import contextlib
@@ -11,9 +11,13 @@ import signal
 import stat
 import sys
 
+from lib.maintenance.ci_docker_hooks import cache_window
 from lib.maintenance.cleanup import Parser, Report
 from lib.maintenance.engine import Failure
-from lib.maintenance.policy import InvalidPolicy
+from lib.maintenance.policy import InvalidPolicy, duration
+from lib.maintenance.storage import under_pressure
+
+MODULE_LIMIT = 10_000_000_000
 
 SUFFIXES = {
     "go-build": ("go", "build"),
@@ -137,6 +141,189 @@ def walk_cache(fd, path, device, *, remove=False):
         else:
             raise InvalidPolicy(f"unsupported special file inside cache: {child_path}")
     return counts
+
+
+@contextlib.contextmanager
+def _directory(path):
+    fd = open_directory(path)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _buckets(kind, path, root):
+    if kind == "go-build":
+        bases = [path]
+    else:
+        # Only pnpm's content-addressed files. Never traverse indexes or projects.
+        bases = [path / v / "files" for v in os.listdir(root) if v in ("v3", "v10", "v11")]
+    for base in bases:
+        with _directory(base) as fd:
+            for name in os.listdir(fd):
+                if re.fullmatch("[0-9a-f]{2}", name):
+                    yield base / name
+
+
+def _require_writable(fd):
+    # The service runs without permission overrides. Never chmod a cache to remove an entry.
+    if not os.access(".", os.W_OK | os.X_OK, dir_fd=fd, effective_ids=True):
+        raise PermissionError("cache directory is not writable")
+
+
+def _expired_entry(fd, name, info, cutoff, engine):
+    if info.st_mtime_ns >= cutoff:
+        return False
+    child = None
+    try:
+        if stat.S_ISDIR(info.st_mode) and name.endswith("-d"):
+            # Go touches the directory on use. Its executable can have a different mtime.
+            child = os.open(name, DIRECTORY_FLAGS, dir_fd=fd)
+            names = os.listdir(child)
+            if engine is not None and names:
+                _require_writable(child)
+            for part in names:
+                item = os.stat(part, dir_fd=child, follow_symlinks=False)
+                if not stat.S_ISREG(item.st_mode) or item.st_dev != info.st_dev or item.st_nlink != 1:
+                    return False
+            current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if (identity(os.fstat(child)) != identity(info) or identity(current) != identity(info)
+                    or current.st_mtime_ns != info.st_mtime_ns):
+                return False
+        elif not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            return False
+        if engine is not None:
+            engine.mutation_started = True
+            try:
+                if child is None:
+                    os.unlink(name, dir_fd=fd)
+                else:
+                    for part in names:
+                        os.unlink(part, dir_fd=child)
+                    os.rmdir(name, dir_fd=fd)
+            except OSError as error:
+                raise Failure(5, "shared cache eviction incomplete") from error
+        return True
+    finally:
+        if child is not None:
+            os.close(child)
+
+
+def prune_runner(inventory, guard, admission):
+    """Caller holds the exclusive job gate throughout apply. Cache locks also exclude manual resets."""
+    if inventory.policy["cache"]["mode"] != "scheduled":
+        return
+    if admission == "auto":
+        window = cache_window(preview=guard is None)
+    else:
+        window = contextlib.nullcontext(None if admission == "reviewed" else "uncoordinated-jobs")
+    with window as reason:
+        # A job may have started since the initial inventory. Admission is now closed.
+        if (guard is not None and reason is None and admission == "auto"
+                and inventory.engine.get("/containers/json") != []):
+            reason = "container-activity"
+        if guard is not None and reason:
+            inventory.report.action("skip", "file-cache", "shared", reason=reason)
+            return
+        _prune_caches(inventory, guard, reason)
+
+
+def _prune_caches(inventory, guard, reason):
+    report = inventory.report
+    cache = inventory.policy["cache"]
+    apply = guard is not None
+    # A live or indeterminate container is evidence that the gate may not cover every user.
+    for container in inventory.objects["containers"]:
+        state = container.get("State")
+        if (not isinstance(state, dict) or state.get("Status") not in ("exited", "dead")
+                or state.get("Running") is not False):
+            report.action("skip", "file-cache", "shared", reason="container-activity")
+            return
+    cutoff = ((int(report.cutoff.timestamp()) - duration(cache["max_unused_age"])) * 10**9
+              + report.cutoff.microsecond * 1000)
+    for kind in ("go-build", "pnpm-store", "go-mod"):
+        path = cache_path(DEFAULT_PATHS[kind], kind)
+        count = 0
+        try:
+            with _directory(path) as root:
+                fcntl.flock(root, (fcntl.LOCK_EX if apply else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+                reject_nested_mounts(path)
+                root_info = os.fstat(root)
+                if kind == "go-mod":
+                    _modules(inventory, guard, path, root, root_info, reason)
+                    continue
+                for bucket in _buckets(kind, path, root):
+                    inventory.engine.remaining()
+                    pattern = (bucket.name + "[0-9a-f]{62}-[ad]" if kind == "go-build"
+                               else "[0-9a-f]{126}(?:-exec)?")
+                    with _directory(bucket) as fd:
+                        if os.fstat(fd).st_dev != root_info.st_dev:
+                            raise InvalidPolicy("unexpected cache filesystem")
+                        names = os.listdir(fd)
+                        if apply and names:
+                            guard.check()
+                            check_root(path, root_info)
+                            check_root(bucket, os.fstat(fd))
+                            _require_writable(fd)
+                        for name in names:
+                            if not re.fullmatch(pattern, name):
+                                continue
+                            info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                            if info.st_dev != root_info.st_dev:
+                                raise InvalidPolicy("unexpected cache filesystem")
+                            if _expired_entry(fd, name, info, cutoff, inventory.engine if apply else None):
+                                count += 1
+                                if apply:
+                                    report.counts[kind + ".removed"] += 1
+        except PermissionError:
+            report.action("skip", kind, "shared", reason="cache-access", counts={"removed": count})
+            continue
+        except (OSError, InvalidPolicy, RecursionError) as error:
+            if apply and count:
+                raise Failure(5, f"{kind} changed during eviction") from error
+            problem = "cache-busy" if isinstance(error, BlockingIOError) else "cache-unavailable"
+            report.action("skip", kind, "shared", reason=problem)
+            continue
+        if apply:
+            report.emit("cache_stage", kind=kind, stage="expiry", counts={"removed": count})
+        else:
+            report.emit("cache_plan", kind=kind, age_candidates=count,
+                        reason=reason or "preview")
+
+
+def _modules(inventory, guard, path, fd, info, blocked):
+    """Reset all downloaded versions together. Module file mtimes do not indicate use."""
+    report = inventory.report
+    counts = walk_cache(fd, path, info.st_dev)
+    fs = os.fstatvfs(fd)
+    if (counts["symlinks"] or fs.f_frsize <= 0
+            or not 0 <= fs.f_bavail <= fs.f_bfree <= fs.f_blocks or not fs.f_blocks):
+        raise InvalidPolicy("unsafe module cache or unknown filesystem pressure")
+    pressure = under_pressure(
+        inventory.policy["pressure"], fs.f_blocks * fs.f_frsize,
+        (fs.f_blocks - fs.f_bfree) * fs.f_frsize, fs.f_bavail * fs.f_frsize,
+    )
+    trigger = "disk-pressure" if pressure else None
+    if counts["logical_bytes"] > MODULE_LIMIT:
+        trigger = "module-size"
+    report.emit("cache_plan", kind="go-mod", counts=counts, target_bytes=MODULE_LIMIT,
+                stage="reset" if trigger else "retain", reason=blocked or trigger or "below-threshold")
+    if guard is None or not trigger or not (counts["files"] or counts["directories"]):
+        return
+    guard.check()
+    check_root(path, info)
+    reject_nested_mounts(path)
+    _require_writable(fd)
+    inventory.engine.mutation_started = True
+    try:
+        removed = walk_cache(fd, path, info.st_dev, remove=True)
+        check_root(path, info)
+        if os.listdir(fd):
+            raise InvalidPolicy("module cache changed during reset")
+    except (OSError, InvalidPolicy, RecursionError) as error:
+        raise Failure(5, "Go module cache reset incomplete") from error
+    report.counts["go-mod.reset"] += 1
+    report.emit("cache_stage", kind="go-mod", counts=removed, stage="reset", reason=trigger)
 
 
 def arguments(tool, argv):

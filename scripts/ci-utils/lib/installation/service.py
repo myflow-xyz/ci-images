@@ -10,11 +10,13 @@ import pwd
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import tempfile
 from pathlib import Path
 
 from lib.installation.activate import verify_release
+from lib.maintenance import ci_docker_hooks
 from lib.maintenance.ci_docker_gate import Gate, GateError
 from lib.maintenance.ci_docker_maintenance import (
     load_settings,
@@ -432,6 +434,54 @@ def configure(required_version=None):
     print(f"Configured daily cleanup for ci-runner using installed ci-utils {version} (linux/{arch}).")
 
 
+def install_runner_hooks(bundle, group, replace, workspace=ci_docker_hooks.WORKSPACE):
+    private = PREFIX / "libexec/ci-utils"
+    if not workspace.is_dir():
+        return
+    try:
+        services = ci_docker_hooks.services(workspace, private, installing=True)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        services = {}
+    if not services:
+        print("Shared cache cleanup skipped. Check runner services and existing job hooks.")
+        return
+    files = {}
+    unit = "[Service]\n"
+    program = trusted_path(bundle / "lib/maintenance/ci_docker_hooks.py")
+    for key, filename in ci_docker_hooks.HOOKS.items():
+        path = private / filename
+        unit += f"Environment={key}={path}\n"
+        action = "start" if key.endswith("STARTED") else "complete"
+        files[path] = f"#!/bin/sh\n{MARKER}exec /usr/bin/python3 -IB {program} {action}\n"
+    for name in services:
+        directory = UNITS / (name + ".d")
+        directory.mkdir(exist_ok=True)
+        trusted_path(directory, directory=True)
+        files[directory / "ci-utils.conf"] = MARKER + unit
+    for path in files:
+        if os.path.lexists(path) and not trusted_path(path).read_text().startswith((MARKER, "#!/bin/sh\n" + MARKER)):
+            print(f"Shared cache cleanup skipped. Preserved unmanaged {path}.")
+            return
+    jobs = STATE / "runner-jobs"
+    if os.path.lexists(jobs):
+        info = jobs.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_gid != group
+                or stat.S_IMODE(info.st_mode) != 0o3770):
+            raise ValueError("untrusted runner job directory")
+    else:
+        jobs.mkdir()
+        os.chown(jobs, -1, group)
+        jobs.chmod(0o3770)
+    for path, content in files.items():
+        with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+            source = Path(staging) / path.name
+            source.write_text(content)
+            source.chmod(0o755 if path.suffix == ".sh" else 0o644)
+            replace(source, path)
+    print("Runner hooks installed. Restart drained runners to activate new hooks. "
+          "Cache cleanup waits for a complete job on each service.")
+
+
 def install_units(units, gate, settings, daemon, digest, defaults):
     new = [name for name in (SOCKET, TIMER) if not (UNITS / name).exists()]
     socket_unit = UNITS / SOCKET
@@ -470,6 +520,8 @@ def install_units(units, gate, settings, daemon, digest, defaults):
                     for path, values in defaults.items():
                         installation.enter_context(publish_settings(path, values))
                     replace = installation.enter_context(rollback_files())
+                    if "participants" not in settings:
+                        install_runner_hooks(Path(__file__).resolve().parents[2], settings["job_gid"], replace)
                     for path, template in units.items():
                         with tempfile.TemporaryDirectory(dir=UNITS) as staging:
                             target = Path(staging) / path.name

@@ -91,6 +91,8 @@ sudo /usr/local/bin/ci-ops cleanup install
 
 The command checks prerequisites and creates missing settings in `/etc/ci-utils` from the installed release. A standard runner needs no manual configuration or job wrapper. Existing settings are preserved. If a prerequisite is missing, fix it and rerun the command.
 
+On standard GitHub Actions runners the installer also configures [shared cache cleanup](docs/maintenance.md#shared-runner-caches). Restart each runner service after draining its jobs to activate new hooks. Go modules can be cleared under disk pressure or above 10 GB, including recent downloads.
+
 After installation succeeds, run these checks as `ci-runner` without `sudo`. They leave Docker resources unchanged.
 
 ```bash

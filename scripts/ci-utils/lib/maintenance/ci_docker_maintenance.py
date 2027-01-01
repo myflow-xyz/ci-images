@@ -315,6 +315,21 @@ def maintain(config, settings, policy, operation, profile, wait_seconds, selecte
                     args += ["--config", str(root / "policy.json"), "--run-id", run_id]
                     if server:
                         args += ["--lease-socket", str(server.path)]
+                    # The worker inherits no caller environment. Only a host configured
+                    # for full job admission can authorize expiring shared files.
+                    gate_info = gate.directory.stat()
+                    coordinated = (
+                        profile == "runner" and settings.get("participants")
+                        and not any("REPLACE_WITH" in value for value in
+                                    [settings["admission_evidence"], *settings["participants"]])
+                        and policy["pressure"]["reserve_bytes"] is not None
+                        and gate_info.st_gid == settings["job_gid"]
+                        and gate_info.st_mode & stat.S_IXGRP
+                    )
+                    admission = "reviewed" if coordinated else "none"
+                    if (profile == "runner" and "participants" not in settings
+                            and gate.directory == pathlib.Path("/var/lib/ci-utils/gate")):
+                        admission = "auto"
                     if lease:
                         fd = os.open(gate.worker_report(run_id), os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
                         report = os.fdopen(fd, "w+b")
@@ -328,7 +343,8 @@ def maintain(config, settings, policy, operation, profile, wait_seconds, selecte
                                 [str(interpreter), "-IB", str(entry), *args], cwd=root,
                                 stdin=subprocess.DEVNULL, stdout=output,
                                 env={"PATH": "/usr/local/bin:/usr/bin:/bin", "TMPDIR": str(root),
-                                     "HOME": str(root), "CI_UTILS_DOCKER_CLI": settings["docker_cli"]},
+                                     "HOME": str(root), "CI_UTILS_DOCKER_CLI": settings["docker_cli"],
+                                     "CI_UTILS_JOB_ADMISSION": admission},
                                 # The worker retains exclusive activity through coordinator loss.
                                 pass_fds=(lease.descriptor,) if lease else (),
                             )
