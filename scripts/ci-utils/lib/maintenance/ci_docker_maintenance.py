@@ -24,6 +24,8 @@ from lib.maintenance.engine import Engine, Failure
 from lib.maintenance.policy import InvalidPolicy, configuration, duration, validate_runner_policy
 from lib.images.remove_images import PROFILE, scope_hash, versions
 
+RUNNER_GATE = pathlib.Path("/var/lib/ci-utils/gate")
+
 
 def emit(event, **fields):
     print(
@@ -315,20 +317,9 @@ def maintain(config, settings, policy, operation, profile, wait_seconds, selecte
                     args += ["--config", str(root / "policy.json"), "--run-id", run_id]
                     if server:
                         args += ["--lease-socket", str(server.path)]
-                    # The worker inherits no caller environment. Only a host configured
-                    # for full job admission can authorize expiring shared files.
-                    gate_info = gate.directory.stat()
-                    coordinated = (
-                        profile == "runner" and settings.get("participants")
-                        and not any("REPLACE_WITH" in value for value in
-                                    [settings["admission_evidence"], *settings["participants"]])
-                        and policy["pressure"]["reserve_bytes"] is not None
-                        and gate_info.st_gid == settings["job_gid"]
-                        and gate_info.st_mode & stat.S_IXGRP
-                    )
-                    admission = "reviewed" if coordinated else "none"
-                    if (profile == "runner" and "participants" not in settings
-                            and gate.directory == pathlib.Path("/var/lib/ci-utils/gate")):
+                    # Docker participants do not establish coverage of host cache users.
+                    admission = "none"
+                    if profile == "runner" and "participants" not in settings and gate.directory == RUNNER_GATE:
                         admission = "auto"
                     if lease:
                         fd = os.open(gate.worker_report(run_id), os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)

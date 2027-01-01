@@ -41,6 +41,9 @@ class RunnerCacheTests(unittest.TestCase):
         engine = Engine("unix:///unused.sock")
         self.inventory = Inventory(engine, configuration({"endpoint": engine.endpoint}), self.report)
         self.inventory.objects["containers"] = []
+        self.inventory.engine.get = Mock(return_value=[])
+        self.enterContext(patch.object(ci_docker_hooks, "JOBS", self.root))
+        self.blocked = self.enterContext(patch.object(ci_docker_hooks, "_blocked", return_value=None))
         self.guard = Mock()
         usage = SimpleNamespace(f_blocks=100, f_bfree=50, f_bavail=50, f_frsize=1024)
         self.enterContext(patch.object(os, "fstatvfs", return_value=usage))
@@ -51,7 +54,7 @@ class RunnerCacheTests(unittest.TestCase):
         os.utime(path, ns=(mtime, mtime))
         return path
 
-    def prune(self, *, apply=True, coordinated="reviewed"):
+    def prune(self, *, apply=True, coordinated="auto"):
         with patch.dict(file_cache.DEFAULT_PATHS, self.paths):
             file_cache.prune_runner(self.inventory, self.guard if apply else None, coordinated)
 
@@ -154,8 +157,9 @@ class RunnerCacheTests(unittest.TestCase):
 
     def test_missing_coordination_container_activity_and_offline_reset_prevent_eviction(self):
         old = self.entry(self.shard / ("1" * 64 + "-d"))
-        self.prune(coordinated="none")
-        self.assertTrue(old.exists())
+        for admission in ("none", "reviewed"):
+            self.prune(coordinated=admission)
+            self.assertTrue(old.exists())
         for state in ({"Status": "running", "Running": True}, {"Status": "exited"}, None):
             with self.subTest(state=state):
                 self.inventory.objects["containers"] = [
@@ -193,28 +197,25 @@ class RunnerCacheTests(unittest.TestCase):
 
     def test_automatic_gate_rechecks_containers_and_holds_through_deletion(self):
         old = self.entry(self.shard / ("1" * 64 + "-a"))
-        self.inventory.engine.get = Mock(return_value=[{"Id": "new-container"}])
-        with (
-            patch.object(ci_docker_hooks, "JOBS", self.root),
-            patch.object(ci_docker_hooks, "_blocked", return_value="hooks-pending") as blocked,
-        ):
-            self.prune(coordinated="auto")
-            self.assertTrue(old.exists())
-            blocked.return_value = None
-            self.prune(coordinated="auto")
-            self.assertTrue(old.exists())
-            self.inventory.engine.get.return_value = []
-            fd = file_cache.open_directory(self.root)
-            self.addCleanup(os.close, fd)
+        self.blocked.return_value = "hooks-pending"
+        self.prune()
+        self.assertTrue(old.exists())
+        self.blocked.return_value = None
+        self.inventory.engine.get.return_value = [{"Id": "new-container"}]
+        self.prune()
+        self.assertTrue(old.exists())
+        self.inventory.engine.get.return_value = []
+        fd = file_cache.open_directory(self.root)
+        self.addCleanup(os.close, fd)
 
-            def check():
-                with self.assertRaises(BlockingIOError):
-                    fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        def check():
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
 
-            self.guard.check.side_effect = check
-            self.prune(coordinated="auto")
-            self.assertFalse(old.exists())
-            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        self.guard.check.side_effect = check
+        self.prune()
+        self.assertFalse(old.exists())
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
 
     def test_changed_executable_directory_is_retained(self):
         exe = self.shard / ("1" * 64 + "-d")

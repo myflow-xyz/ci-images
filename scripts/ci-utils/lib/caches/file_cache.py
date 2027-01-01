@@ -216,11 +216,10 @@ def prune_runner(inventory, guard, admission):
     if admission == "auto":
         window = cache_window(preview=guard is None)
     else:
-        window = contextlib.nullcontext(None if admission == "reviewed" else "uncoordinated-jobs")
+        window = contextlib.nullcontext("uncoordinated-jobs")
     with window as reason:
         # A job may have started since the initial inventory. Admission is now closed.
-        if (guard is not None and reason is None and admission == "auto"
-                and inventory.engine.get("/containers/json") != []):
+        if guard is not None and reason is None and inventory.engine.get("/containers/json") != []:
             reason = "container-activity"
         if guard is not None and reason:
             inventory.report.action("skip", "file-cache", "shared", reason=reason)
