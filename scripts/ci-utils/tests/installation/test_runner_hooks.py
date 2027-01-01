@@ -72,6 +72,26 @@ class RunnerSetupTests(unittest.TestCase):
         self.install()
         self.assertFalse(self.dropin.exists())
 
+    def test_runner_env_completion_hook_prevents_partial_install(self):
+        env = self.directory / ".env"
+        original = "LANG=C\nACTIONS_RUNNER_HOOK_JOB_COMPLETED=/custom/complete\n"
+        env.write_text(original)
+        self.install()
+        self.assertFalse(self.dropin.exists())
+        self.assertFalse(self.start.exists())
+        self.assertEqual(env.read_text(), original)
+
+    def test_runner_env_can_override_managed_systemd_hooks(self):
+        self.variables = f"ACTIONS_RUNNER_HOOK_JOB_STARTED={self.start} ACTIONS_RUNNER_HOOK_JOB_COMPLETED={self.done}"
+        env = self.directory / ".env"
+        env.write_text(f"LANG=C\nACTIONS_RUNNER_HOOK_JOB_STARTED={self.start}\n")
+        self.assertEqual(service.ci_docker_hooks.services(self.directory.parent, self.hooks),
+                         {self.name: "1" * 32})
+        for override in ("ACTIONS_RUNNER_HOOK_JOB_STARTED=", "ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/custom/done"):
+            with self.subTest(override=override):
+                env.write_text(override + "\n")
+                self.assertFalse(service.ci_docker_hooks.services(self.directory.parent, self.hooks))
+
     def test_only_active_services_with_both_managed_hooks_qualify(self):
         def discover():
             return service.ci_docker_hooks.services(self.directory.parent, self.hooks)

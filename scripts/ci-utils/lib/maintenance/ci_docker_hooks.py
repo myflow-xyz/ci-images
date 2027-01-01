@@ -5,6 +5,7 @@ import fcntl
 import os
 import re
 import shlex
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -33,6 +34,21 @@ def services(workspace, private, *, installing=False):
         if not re.fullmatch(r"actions\.runner\.[a-zA-Z0-9_.-]+\.service", name) or name in expected:
             return {}
         expected[name] = runner
+        # Runner.Listener applies these literal assignments after inheriting systemd's environment.
+        try:
+            descriptor = os.open(runner / ".env", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            continue
+        with os.fdopen(descriptor, "rb") as source:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                return {}
+            data = source.read(65537)
+        if len(data) > 65536:
+            return {}
+        for line in data.decode("utf-8-sig").splitlines():
+            key, separator, value = line.partition("=")
+            if separator and key in HOOKS and value != str(private / HOOKS[key]):
+                return {}
     if not expected:
         return {}
     properties = "Id,User,WorkingDirectory,ActiveState,InvocationID,Environment,EnvironmentFiles"
