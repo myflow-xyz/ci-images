@@ -42,6 +42,8 @@ class RunnerCacheTests(unittest.TestCase):
         self.inventory = Inventory(engine, configuration({"endpoint": engine.endpoint}), self.report)
         self.inventory.objects["containers"] = []
         self.guard = Mock()
+        usage = SimpleNamespace(f_blocks=100, f_bfree=50, f_bavail=50, f_frsize=1024)
+        self.enterContext(patch.object(os, "fstatvfs", return_value=usage))
 
     def entry(self, path, mtime=CUTOFF - 1):
         path.parent.mkdir(parents=True, exist_ok=True)
