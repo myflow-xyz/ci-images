@@ -13,13 +13,13 @@ debian:trixie-slim@<digest>
         └── ci-vite
             └── ci-playwright
 
-pgvector/pgvector:0.8.7-pg19-trixie@<digest>
+pgvector/pgvector:1.0.0-pg19-trixie@<digest>
 └── ci-postgres
 ```
 
-`ci-base` builds CPython 3.15.2 from its checksum-pinned official source release with the reviewed Debian snapshot. `ci-node` installs Node 26.14.0 from checksum-pinned official Linux binary archives.
+`ci-base` builds CPython 3.15.3 from its checksum-pinned official source release with the reviewed Debian snapshot. `ci-node` installs Node 26.15.1 from checksum-pinned official Linux binary archives.
 
-- `ghcr.io/myflow-xyz/ci-base`: operating-system utilities, Python 3.15.2 standard-library scripting, Docker CLI with Compose and Buildx, and shared policy tools including OSV-Scanner and Trivy.
+- `ghcr.io/myflow-xyz/ci-base`: operating-system utilities, Python 3.15.3 standard-library scripting, Docker CLI with Compose and Buildx, and shared policy tools including OSV-Scanner and Trivy.
 - `ghcr.io/myflow-xyz/ci-go`: Go toolchain, native race-test prerequisites, and reusable Go CI executables.
 - `ghcr.io/myflow-xyz/ci-net`: network diagnostics and isolated network tests, with explicit namespace and capability constraints in its [image contract](docs/images/net.md).
 - `ghcr.io/myflow-xyz/ci-node`: generic Node.js, Markdown, and OpenAPI jobs that do not require a frontend toolchain.
