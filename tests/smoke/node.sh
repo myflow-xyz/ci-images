@@ -104,6 +104,8 @@ pnpm_executable=$(readlink -f "$(command -v pnpm)")
 [[ $(PATH=/usr/bin:/bin "$pnpm_executable" --version) == "$expected_pnpm" ]]
 [[ $(od -An -tx1 -N4 "$pnpm_executable" | tr -d '[:space:]') == 7f454c46 ]]
 "$(dirname "$pnpm_executable")/dist/node-gyp-bin/node-gyp" --version
+[[ $(node --print \
+	"require('/opt/ci-tools/pnpm/${expected_pnpm}/dist/node_modules/tar/package.json').version") == "$EXPECTED_NPM_TAR_VERSION" ]]
 [[ $(pnpx --version) == "$expected_pnpm" ]]
 dpkg-query --status libatomic1 |
 	grep --line-regexp 'Status: install ok installed' >/dev/null
