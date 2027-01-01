@@ -20,7 +20,14 @@ class HookTests(unittest.TestCase):
         self.listener = self.process(10, "Runner.Listener")
         self.worker = self.process(os.getppid(), "Runner.Worker")
         self.invocation = "1" * 32
-        self.enterContext(patch.dict(os.environ, INVOCATION_ID=self.invocation))
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                INVOCATION_ID=self.invocation,
+                ACTIONS_RUNNER_HOOK_JOB_STARTED=str(hooks.PRIVATE / "runner-start.sh"),
+                ACTIONS_RUNNER_HOOK_JOB_COMPLETED=str(hooks.PRIVATE / "runner-complete.sh"),
+            )
+        )
         self.enterContext(patch.multiple(hooks, JOBS=self.jobs, PROC=self.proc))
         self.services = self.enterContext(
             patch.object(hooks, "services", return_value={"unit": self.invocation})
@@ -53,6 +60,36 @@ class HookTests(unittest.TestCase):
 
     def test_missing_completion_blocks_cleanup_even_after_worker_exit(self):
         hooks.notify("start")
+        self.worker.unlink()
+        self.assertEqual(self.reason(), "runner-busy")
+
+    def test_overridden_completion_revokes_readiness_without_leaving_a_busy_runner(self):
+        hooks.notify("start")
+        hooks.notify("complete")
+        with patch.dict(os.environ, ACTIONS_RUNNER_HOOK_JOB_COMPLETED="/custom/complete"):
+            hooks.notify("start")
+        self.worker.unlink()
+        self.assertEqual(self.reason(), "hooks-pending")
+
+        restarted = "2" * 32
+        self.services.return_value = {"unit": restarted}
+        self.worker.write_text("Runner.Worker")
+        with patch.dict(os.environ, INVOCATION_ID=restarted):
+            hooks.notify("start")
+            hooks.notify("complete")
+        self.worker.unlink()
+        self.assertIsNone(self.reason())
+
+    def test_overridden_start_does_not_leave_an_unverified_job(self):
+        with patch.dict(os.environ, ACTIONS_RUNNER_HOOK_JOB_STARTED="/custom/start"):
+            hooks.notify("complete")
+        self.worker.unlink()
+        self.assertEqual(self.reason(), "hooks-pending")
+
+    def test_mismatched_completion_cannot_clear_a_real_job(self):
+        hooks.notify("start")
+        with patch.dict(os.environ, ACTIONS_RUNNER_HOOK_JOB_STARTED="/custom/start"):
+            hooks.notify("complete")
         self.worker.unlink()
         self.assertEqual(self.reason(), "runner-busy")
 

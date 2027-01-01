@@ -104,6 +104,10 @@ def notify(action):
             or (PROC / str(pid) / "comm").read_text().strip() != "Runner.Worker"
         ):
             (JOBS / "unverified.active").touch(exist_ok=True)
+        elif any(os.getenv(key) != str(PRIVATE / filename) for key, filename in HOOKS.items()):
+            # A single managed hook cannot attest to a complete job lifecycle.
+            # Revoke only this invocation's readiness. Keep any active jobs.
+            (JOBS / f"{invocation}.ready").unlink(missing_ok=True)
         elif action == "start":
             marker.touch(exist_ok=False)
         elif action == "complete":

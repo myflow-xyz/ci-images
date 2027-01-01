@@ -97,7 +97,7 @@ After draining jobs, restart each affected service once. Use `systemctl list-uni
 
 As `ci-runner`, use `ci-ops cleanup plan` for a preview and `ci-ops cleanup logs --lines 200` after the next run. Look for `cache_plan` and `cache_stage` with `expiry` or `reset`. A manual `run` also applies Docker cleanup.
 
-- `hooks-pending` means a service has not completed a hooked job. Check service restarts and job history.
+- `hooks-pending` means a service still needs a job with both managed hooks. If either hook is overridden after installation, the remaining hook revokes readiness and leaves existing active markers intact. Restore the pair, restart the drained service and let one job finish.
 - `uncoordinated-jobs` means runner coverage could not be established. Verify the service names, account, hook settings and active listeners. Repeat installation after adding or removing runners.
 - `runner-busy` or `container-activity` defers file eviction. A missing completion leaves an active marker in `/var/lib/ci-utils/runner-jobs`. Before removing a stale marker, stop job dispatch, drain all workers, verify container teardown and confirm that the recorded job has ended. Resolve any hook errors before resuming jobs.
 - `cache-busy`, `cache-unavailable` and `cache-access` identify locked, missing, unsafe or inaccessible directories.
